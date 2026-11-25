@@ -1,0 +1,43 @@
+{
+  "name": "dsh-blockpilot",
+  "version": "0.1.0",
+  "description": "BlockPilot tools for DeepSeek Harness: preflight, diagnose, deploy and repair Minecraft modpacks.",
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "files": ["lib", "cordis.patch.yml", "README.md", "CHANGELOG.md", "LICENSE"],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": ">=0.2.3-alpha.2 <0.3.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsx --test \"test/**/*.test.ts\"",
+    "prepublishOnly": "node -e \"const p=require('./package.json'); if (p.dependencies.blockpilot !== '~0.3.0') { console.error('publish 前把 dependencies.blockpilot 改成 ~0.3.0'); process.exit(1) }\""
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.2.0-alpha.1",
+    "@deepseek-ai/dsh-llm": ">=0.2.3-alpha.2 <0.3.0",
+    "@deepseek-ai/dsh-tools": ">=0.2.3-alpha.2 <0.3.0",
+    "@deepseek-ai/schemastery": "~3.20.0-alpha.1"
+  },
+  "dependencies": {
+    "blockpilot": "file:../.."
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.2.0-alpha.1",
+    "@deepseek-ai/dsh-llm": "0.2.3-alpha.2",
+    "@deepseek-ai/dsh-tools": "0.2.3-alpha.2",
+    "@deepseek-ai/schemastery": "3.20.0-alpha.1",
+    "@types/node": "^26.6.5",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

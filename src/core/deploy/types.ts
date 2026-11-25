@@ -27,6 +27,11 @@ export interface DeployOptions {
   /** 元数据与文件都走国内镜像（CLI 的 --china） */
   readonly mirror?: boolean
   /**
+   * 只读计划：读包、解析 CurseForge 元数据、构建下载任务，但不下载、不写盘、
+   * 不跑 vanilla / loader 步骤。不需要 Java，因为 installer 不会启动。
+   */
+  readonly dryRun?: boolean
+  /**
    * CurseForge 解析器。缺省按「有 key 走官方、没有走镜像」自动选
    * （见 resolveCurseforge）。测试可注入假实现。
    */
@@ -88,6 +93,27 @@ export interface DeployDeps {
   readonly loader?: (opts: LoaderStepOptions) => Operation<LoaderStepResult>
 }
 
+/**
+ * dry-run 的计划。只描述「会装什么」，不描述「已经装了什么」。
+ *
+ * `overrides` 完整文件数要解压后才知道；这里只给 overrides/mods 里的 jar 数。
+ */
+export interface DeployPlan {
+  readonly packName: string
+  readonly gameVersion: string
+  readonly loaderKind: LoaderKind
+  readonly loaderVersion: string
+  readonly files: number
+  readonly mods: number
+  readonly overridesMods: number
+  readonly downloads: readonly {
+    readonly fileName: string
+    readonly url: string
+    readonly size: number
+  }[]
+  readonly unresolved: readonly { readonly fileName: string; readonly error: string }[]
+}
+
 export interface DeployResult {
   readonly packName: string
   readonly gameVersion: string
@@ -116,6 +142,8 @@ export interface DeployResult {
     /** 和 `preflight <实例目录>` 报的是同一份计数：resolved 校验过，unresolved 没校验到 */
     readonly stats: ReportStats
   }
+  /** dry-run 时存在；正常部署没有这个字段 */
+  readonly plan?: DeployPlan
 }
 
 /** 供 source-tasks 复用的 CurseForge 解析结果形状。 */

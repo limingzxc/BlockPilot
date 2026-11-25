@@ -1,9 +1,11 @@
 /**
  * Operation 消费器：把事件流跑完、渲染并映射退出码。
  *
- * ADR-0001 说 consumer 之间不共享代码；这是 CLI consumer **内部**的 module，
- * MCP 侧自己长出同名 seam，互不共享。
+ * 循环骨架在 core 的 `consumeEvents`（ADR-0050）；这里只提供 CLI 的渲染与
+ * 退出码策略。ADR-0001 的「consumer 之间不共享代码」仍然成立——共享的是
+ * core 里的骨架，不是渲染。
  */
+import { consumeEvents } from '../../core/events/consume.js'
 import type { OpEvent } from '../../core/events/index.js'
 import type { Operation } from '../../core/events/operation.js'
 import { C } from '../output/ansi.js'
@@ -102,49 +104,52 @@ export async function consume<T>(
   }
 
   const eventStream = isEventStream()
-  for await (const ev of op.run(signal)) {
-    if (eventStream) {
-      emit(ev)
-      if (ev.type === 'result') {
-        ui.capture?.(ev.value)
-        const code = ui.exitCode(ev.value)
+
+  // 两种模式共用的部分：结果的渲染与退出码、失败的兜底、流结束的兜底。
+  const shared = {
+    onResult: (value: T): number => {
+      if (eventStream) {
+        ui.capture?.(value)
+        const code = ui.exitCode(value)
         if (ui.exitEvent !== false) emitExit(code)
         return code
       }
-      if (ev.type === 'failed') {
+      ui.result(value)
+      return ui.exitCode(value)
+    },
+    onFailed: (ev: Extract<OpEvent<never>, { type: 'failed' }>): number => {
+      if (eventStream) {
         if (ui.exitEvent !== false) emitExit(1)
         return 1
       }
-      continue
-    }
-
-    switch (ev.type) {
-      case 'progress':
-        if (ui.progress !== undefined) ui.progress(ev)
-        else writeProgress(ev)
-        break
-      case 'log':
-        if (ui.log !== undefined) {
-          ui.log(ev)
-        } else {
-          process.stderr.write(`${C.dim}· ${ev.code}${C.reset}\n`)
-        }
-        break
-      case 'result':
-        ui.result(ev.value)
-        return ui.exitCode(ev.value)
-      case 'failed':
-        if (ui.failed !== undefined) {
-          ui.failed(ev)
-        } else {
-          process.stderr.write(`${C.red}${ev.code}${C.reset}: ${ev.message}\n`)
-          if (ev.hint !== undefined) process.stderr.write(`${C.dim}${ev.hint}${C.reset}\n`)
-        }
-        return 1
-      default:
-        break
-    }
+      if (ui.failed !== undefined) {
+        ui.failed(ev)
+      } else {
+        process.stderr.write(`${C.red}${ev.code}${C.reset}: ${ev.message}\n`)
+        if (ev.hint !== undefined) process.stderr.write(`${C.dim}${ev.hint}${C.reset}\n`)
+      }
+      return 1
+    },
+    onEnd: (): number => {
+      if (eventStream && ui.exitEvent !== false) emitExit(1)
+      return 1
+    },
   }
-  if (eventStream && ui.exitEvent !== false) emitExit(1)
-  return 1
+
+  if (eventStream) {
+    // 事件模式：每个事件原样透传，渲染交给下游消费者
+    return await consumeEvents<T, number>(op.run(signal), { ...shared, onEvent: emit })
+  }
+
+  return await consumeEvents<T, number>(op.run(signal), {
+    ...shared,
+    onProgress: (ev) => {
+      if (ui.progress !== undefined) ui.progress(ev)
+      else writeProgress(ev)
+    },
+    onLog: (ev) => {
+      if (ui.log !== undefined) ui.log(ev)
+      else process.stderr.write(`${C.dim}· ${ev.code}${C.reset}\n`)
+    },
+  })
 }

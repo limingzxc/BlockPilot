@@ -19,5 +19,9 @@ _tmp/
 # graphify 生成物与本地 AI 工作目录
 graphify-out/
 architecture-code-graph.html
+BlockPilot-核心代码说明.html
 .trae-cn/
 .trae-html-share-packages/
+
+# DSH 插件的构建产物
+integrations/dsh-blockpilot/lib/

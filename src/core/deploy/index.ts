@@ -17,11 +17,18 @@ import { extractOverrides } from '../setup/pack.js'
 import { createVanillaSetup } from '../setup/vanilla.js'
 import { runPostCheck } from './post-check.js'
 import { buildSourceTasks } from './source-tasks.js'
-import type { DeployOptions, DeployResult, LoaderStepOptions, VanillaStepOptions } from './types.js'
+import type {
+  DeployOptions,
+  DeployPlan,
+  DeployResult,
+  LoaderStepOptions,
+  VanillaStepOptions,
+} from './types.js'
 
 export type {
   DeployDeps,
   DeployOptions,
+  DeployPlan,
   DeployResult,
   LoaderStepOptions,
   LoaderStepResult,
@@ -127,6 +134,61 @@ export function createDeploy(opts: DeployOptions): Operation<DeployResult> {
         `这个整合包用的是 ${instance.loader.kind} ${instance.loader.version}`,
         '目前支持 Fabric、Quilt、Forge 与 NeoForge',
       )
+      return
+    }
+
+    /**
+     * dry-run：只读包 + 解析 CF 元数据 + 构建下载任务。
+     *
+     * 放在 needsJava 之前：dry-run 不跑 Forge installer，不应该因为没装 Java 就失败。
+     * 不产生下载事件、不写盘、不跑 vanilla / loader。
+     */
+    if (opts.dryRun === true) {
+      const built = buildSourceTasks({
+        pack,
+        cfFiles,
+        cfNoKey,
+        layout: opts.layout,
+        ...(opts.allowHosts === undefined ? {} : { allowHosts: opts.allowHosts }),
+      })
+      const plan: DeployPlan = {
+        packName: instance.name,
+        gameVersion: instance.gameVersion,
+        loaderKind: instance.loader.kind,
+        loaderVersion: instance.loader.version,
+        files: built.tasks.length + built.unresolved.length,
+        mods: instance.mods.length,
+        overridesMods: pack.overridesMods,
+        downloads: built.tasks.map((task) => ({
+          fileName: task.fileName,
+          url: task.url,
+          size: task.expectedSize,
+        })),
+        unresolved: built.unresolved,
+      }
+
+      yield Op.result({
+        packName: plan.packName,
+        gameVersion: plan.gameVersion,
+        loaderKind: plan.loaderKind,
+        loaderVersion: plan.loaderVersion,
+        playableVersionId: '',
+        files: plan.files,
+        mods: plan.mods,
+        modsDownloaded: 0,
+        modsSkipped: 0,
+        overrides: 0,
+        overridesSkipped: 0,
+        overridesMods: plan.overridesMods,
+        failed: [],
+        check: {
+          verdict: 'unknown',
+          findings: [],
+          stats: { mods: 0, resolved: 0, unresolved: 0 },
+        },
+        plan,
+      })
+      yield Op.done()
       return
     }
 

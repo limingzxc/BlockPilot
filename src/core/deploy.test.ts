@@ -6,7 +6,7 @@
  * run() → 断言事件序列与 result，用 DeployDeps 注入假步骤，全程离线。
  */
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -378,5 +378,63 @@ test('部署后自检与 preflight 同结论：没参与检查的文件让 verdi
     )
     assert.equal(pre.verdict, result.check.verdict)
     assert.deepEqual(pre.stats, result.check.stats)
+  })
+})
+
+/**
+ * dry-run 的契约：只读包、构建计划，不跑 vanilla / loader，不写盘，不要求 Java。
+ * Forge 包缺 Java 也不该在 dry-run 阶段失败。
+ */
+test('dry-run：返回下载计划，不跑步骤、不写盘', async () => {
+  await withTemp(async (dir) => {
+    const layout = resolveLayout(join(dir, 'mc'), 'test')
+    let stepCalled = false
+
+    const { events, result } = await collectEvents(
+      createDeploy({
+        packPath: writeMrpack(dir),
+        layout,
+        dryRun: true,
+        deps: {
+          vanilla: () => {
+            stepCalled = true
+            return fakeVanilla()
+          },
+          loader: () => {
+            stepCalled = true
+            return fakeLoader('should-not-run')
+          },
+        },
+      }).run(new AbortController().signal),
+    )
+
+    assert.equal(stepCalled, false, 'dry-run 不应调用 vanilla / loader')
+    assert.equal(existsSync(layout.gameDir), false, 'dry-run 不应创建实例目录')
+
+    const plan = result?.plan
+    assert.ok(plan, 'dry-run 必须返回 plan')
+    assert.equal(plan.files, 0)
+    assert.equal(plan.mods, 0)
+    assert.equal(plan.overridesMods, 0)
+    assert.equal(
+      events.some((event) => event.type === 'result'),
+      true,
+    )
+  })
+})
+
+test('dry-run：Forge 包缺 java 也能出计划', async () => {
+  await withTemp(async (dir) => {
+    const layout = resolveLayout(join(dir, 'mc'), 'test')
+    const { result } = await collectEvents(
+      createDeploy({
+        packPath: writeMrpack(dir, { minecraft: '1.20.1', forge: '47.2.0' }),
+        layout,
+        dryRun: true,
+      }).run(new AbortController().signal),
+    )
+
+    assert.ok(result?.plan, 'dry-run 不应因为缺 Java 而失败')
+    assert.equal(result.plan.loaderKind, 'forge')
   })
 })

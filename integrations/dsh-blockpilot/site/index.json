@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "title": {
+    "en": "BlockPilot",
+    "zh": "BlockPilot"
+  },
+  "plugins": [
+    {
+      "name": "dsh-blockpilot",
+      "title": {
+        "en": "BlockPilot (beta)",
+        "zh": "BlockPilot（beta）"
+      },
+      "description": {
+        "en": "Preflight, diagnose, deploy and repair Minecraft modpacks.",
+        "zh": "Minecraft 整合包预检、崩溃诊断、部署与补装。"
+      },
+      "icon": "icons/blockpilot.svg",
+      "author": "liming",
+      "homepage": "https://github.com/limingzxc/BlockPilot#readme",
+      "repository": {
+        "url": "https://github.com/limingzxc/BlockPilot"
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 0,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.3-alpha.2 <0.3.0"
+          }
+        }
+      ]
+    }
+  ]
+}

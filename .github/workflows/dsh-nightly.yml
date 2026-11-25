@@ -1,0 +1,40 @@
+name: DSH nightly
+
+on:
+  schedule:
+    # 02:00 Asia/Shanghai
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+jobs:
+  dsh-smoke:
+    runs-on: ubuntu-latest
+    env:
+      CI: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - run: npm --prefix integrations/dsh-blockpilot ci
+
+      - run: npm run check:dsh
+
+      - run: npm run smoke:mcp
+
+      - name: Install DSH
+        run: |
+          npm install --global pnpm@10
+          npm install --global @deepseek-ai/dsh@alpha
+
+      - name: Install plugin into a throwaway profile
+        run: |
+          dsh plugin --profile nightly add ./integrations/dsh-blockpilot
+          dsh --profile nightly --dump-config

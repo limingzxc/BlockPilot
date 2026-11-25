@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="BlockPilot">
+  <rect width="64" height="64" rx="14" fill="#0f172a"/>
+  <path d="M13 19h18l6 6v20H13z" fill="#38bdf8"/>
+  <path d="M33 19h10l8 8v18H33z" fill="#22c55e" opacity="0.9"/>
+  <path d="M19 30h11v4H19zm0 9h17v4H19z" fill="#0f172a"/>
+</svg>

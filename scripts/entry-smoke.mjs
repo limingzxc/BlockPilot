@@ -13,6 +13,11 @@ const REQUIRED = {
   updateLoader: 'function',
   createLoaderInstall: 'function',
   createCredentialStore: 'function',
+  createContentSources: 'function',
+  createInstaller: 'function',
+  consumeEvents: 'function',
+  detectHost: 'function',
+  listLogs: 'function',
   resolveLayout: 'function',
   Op: 'object',
 }

@@ -11,7 +11,7 @@ consumer 内部按职责分层，依赖只能向下：
 commands/<name>.ts   具体命令：声明 + handler
         │
         ├─> command/         define（声明/校验）、context（惰性 layout/sources）、usage（帮助）、flags / common-flags（flag 形状与共享 flag）
-        ├─> consume/         OpUi / consume / consumeValue / createInterrupt
+        ├─> consume/         OpUi / consume / consumeValue / createInterrupt（循环骨架在 core/events/consume.ts）
         ├─> output/          ansi（颜色/字节）、stream（--events 协议）、progress（TTY 进度）
         ├─> render/          纯渲染：core 类型 + ansi，不碰消费器与命令声明
         ├─> shared/          args（位置参数/数值校验）、errors（UsageError）
@@ -42,6 +42,7 @@ index.ts             仅入口守卫：判断是否被直接执行
 | 新增/修改 CLI 命令 | `src/cli/commands/<name>.ts`（`defineCommand` + handler，只做声明与渲染）、`src/cli/command/common-flags.ts`（共享 flag）、`src/cli/registry.ts` 的 `COMMANDS` 汇总、`src/cli/command/`（声明/上下文/usage）、`README.md` 命令表（`src/cli/readme.test.ts` 会校验）。装配放 `src/cli/use-cases/<name>.ts`，渲染放 `src/cli/render/<name>.ts`，参考 `deploy` |
 | 新增 CLI 渲染/共享辅助 | 多命令共用的渲染放 `src/cli/render/`（下载类事件走 `render/download.ts`，不要各写进度与 ↓/=/✗）；参数解析放 `src/cli/shared/args.ts`，Java/账号用例放 `src/cli/use-cases/`；输出统一走 `src/cli/output/`（ansi/stream/progress），Operation 消费走 `src/cli/consume/`；不要反向 import `src/cli/index.ts` / `src/cli/registry.ts`（`src/cli/architecture.test.ts`） |
 | 新增事件码 | `src/core/events/<域>.ts` 的载荷接口（按 auth/assets/deploy/launch… 分域），再到 `src/core/events/payloads.ts` 合并；`LogCode` 由 key 自动派生，消费者按 `ev.code` 收窄。新增码后 typecheck 会指出所有需要处理的 switch |
+| 新增 Consumer / 改消费循环 | 循环骨架只写在 `src/core/events/consume.ts` 的 `consumeEvents`；新 Consumer 提供 `EventSink` 回调，不要再写 `for await (const ev of …)`。渲染与退出码留在 Consumer 内部（`src/cli/consume/index.ts` 是 CLI 的参考实现）。见 ADR-0050 |
 | 新增 Finding | `src/core/preflight/types.ts` 的 `FINDING_CODES`、`docs/finding-codes.md`（`codes.test.ts` 双向校验）、产生它的 checker |
 | 新增加载器 | `src/core/sources/<loader>.ts`、`src/core/setup/<loader>.ts`（adapter，返回 `LoaderInstallResult`）、`src/core/setup/loader-types.ts`（共享类型）、`src/core/setup/loader.ts` 的 `LOADERS` 表、profile 型加载器复用 `src/core/setup/profile.ts`、CLI 命令、`src/index.ts` 公共导出 |
 | 整合包读取（mrpack / CurseForge） | `src/core/pack/`：`index.ts` 的 `readPackFile`、`mrpack.ts`、`curseforge.ts`、`overrides.ts`；下载任务构建与 overrides 解压仍在 `src/core/setup/pack.ts`。preflight 与 deploy 都走 `readPackFile`，不要各自判格式 |
@@ -55,6 +56,7 @@ index.ts             仅入口守卫：判断是否被直接执行
 | 新增 E2E | `scripts/e2e.ts` + `docs/testing/real-tests.md`（`scripts/real-tests.test.ts` 校验集合一致） |
 | 新增公共 API | `src/index.ts` + `scripts/entry-smoke.mjs` 的必需导出列表；`npm run build && npm run smoke:entry` |
 | 内容源装配 | `src/assembly.ts` 的 `createContentSources`：CLI 与 MCP 都从这里拿 Modrinth / CurseForge 实现；不要在命令或 MCP 里直接 new。`--china` / `--no-cf-mirror` 的解释也只在这里 |
+| DSH 适配层 | `integrations/dsh-blockpilot/`（插件入口、工具、配置、`cordis.patch.yml`）；计划与里程碑见 `docs/agents/dsh-plugin-plan.md`。core 只加公共导出，不 import `@deepseek-ai/*` |
 
 ## 不变量
 
@@ -65,6 +67,11 @@ index.ts             仅入口守卫：判断是否被直接执行
   修掉一条就同步删掉对应基线。
 - **core 不直接输出**：不能 `console.*`、`process.stdout/stderr`；所有状态变化先成为
   `OpEvent`（同上测试 + Biome `noConsole`）。
+- **消费循环只有一处**：`src/core/events/consume.ts` 的 `consumeEvents`。Consumer 只提供
+  `EventSink` 回调（进度、日志、结果、失败、流结束），不各自写 `for await`。渲染、退出码
+  与异常策略仍留在 Consumer 内部——共享的是骨架，不是输出形态（ADR-0050）。
+- **DSH 依赖只在外层**：`src/` 不能 import `@deepseek-ai/*`；DSH 的 alpha 变更只影响
+  `integrations/dsh-blockpilot/`。
 - **CLI 依赖方向**：`render/` 只依赖 `output/` 与 core 类型；`output/` 不依赖渲染与
   消费器；`command/` 不依赖具体命令；`commands/` 不反向 import 入口与注册表；
   文件与目录之间没有循环（`src/cli/architecture.test.ts`）。

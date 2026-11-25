@@ -1,0 +1,8 @@
+- insert:
+    - id: blockpilot
+      name: dsh-blockpilot
+      # 所有字段都有默认值；按需覆盖：
+      # config:
+      #   root: D:/mc
+      #   instance: default
+      #   allowWrite: false

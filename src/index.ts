@@ -8,15 +8,21 @@
  * 不导出 `cli/` 与 `mcp/`：那两个是消费者入口，import 它们会执行顶层逻辑。
  */
 
+export type { ContentSourceOptions, ContentSources } from './assembly.js'
+export { createContentSources } from './assembly.js'
 export type { CredentialStore } from './core/auth/credentials.js'
 export { createCredentialStore } from './core/auth/credentials.js'
 export type { ContentSource, VersionInfo } from './core/content-source.js'
 export type { CfFileInfo, CurseforgeLike } from './core/curseforge.js'
-export type { DeployOptions, DeployResult } from './core/deploy/index.js'
+export type { DeployOptions, DeployPlan, DeployResult } from './core/deploy/index.js'
 export { createDeploy } from './core/deploy/index.js'
 export type { DiagResult, DiagVerdict } from './core/diagnostics/index.js'
 export { createDiagnose } from './core/diagnostics/index.js'
+export { createInstaller } from './core/download/index.js'
+export type { InstallResult } from './core/download/types.js'
 export { BlockPilotError, errMessage } from './core/errors.js'
+export type { EventSink } from './core/events/consume.js'
+export { consumeEvents } from './core/events/consume.js'
 export type {
   LogCode,
   LogEvent,
@@ -25,11 +31,16 @@ export type {
   ResultEvent,
 } from './core/events/index.js'
 export { Op } from './core/events/index.js'
+export type { Operation } from './core/events/operation.js'
+export { detectHost } from './core/host/index.js'
 export { updateLoader } from './core/instance/loader-update.js'
 export type { LockedFile, LockFile, VerifyResult } from './core/instance/lock.js'
 export { createVerify, lockPath, readLock } from './core/instance/lock.js'
 export type { UpdateCheckItem, UpdateCheckResult } from './core/instance/update.js'
 export { checkUpdates } from './core/instance/update.js'
+export type { HostProfile } from './core/instance.js'
+export type { LogEntry } from './core/launch/logfile.js'
+export { listLogs } from './core/launch/logfile.js'
 export type { LaunchPlan } from './core/launch/plan.js'
 export { buildLaunchPlan } from './core/launch/plan.js'
 export type { RunOptions, RunResult } from './core/launch/run.js'

@@ -1,4 +1,5 @@
 import { BlockPilotError } from '../errors.js'
+import { consumeEvents } from './consume.js'
 import type { OpEvent } from './index.js'
 
 /**
@@ -28,12 +29,14 @@ export function defineOperation<T>(
 /** 供 Consumer 使用：把事件流跑完，取出 result 或抛错。 */
 export async function collect<T>(op: Operation<T>, signal?: AbortSignal): Promise<T> {
   const controller = signal ?? new AbortController().signal
-  for await (const ev of op.run(controller)) {
-    if (ev.type === 'result') return ev.value as T
-    if (ev.type === 'failed') {
+  return await consumeEvents<T, T>(op.run(controller), {
+    onResult: (value) => value,
+    onFailed: (ev) => {
       // 保留 failed 事件的 code/hint：调用方拿到的错误与消费者看到的是同一套契约
       throw new BlockPilotError(ev.code, ev.message, ev.hint === undefined ? {} : { hint: ev.hint })
-    }
-  }
-  throw new Error(`operation ${op.id} finished without a result`)
+    },
+    onEnd: () => {
+      throw new Error(`operation ${op.id} finished without a result`)
+    },
+  })
 }

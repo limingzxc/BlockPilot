@@ -36,6 +36,13 @@ jobs:
 
       - run: npm run smoke:entry
 
+      # MCP 兼容路径：没有 fixtures 时只验证工具发现，不调 preflight/diag
+      - run: npm run smoke:mcp
+
+      # DSH 适配层：独立 package，不引入 workspaces；先装它自己的依赖再构建/测试
+      - run: npm --prefix integrations/dsh-blockpilot ci
+      - run: npm run check:dsh
+
       # npm link / 全局安装时 bin 是符号链接：argv[1] 与 import.meta.url 必须
       # 都取 realpath，否则 Linux/macOS 上 CLI 会静默退出 0
       - run: npm run smoke:bin

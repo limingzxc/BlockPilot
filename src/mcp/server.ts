@@ -18,6 +18,7 @@ import {
 import { createContentSources } from '../assembly.js'
 import type { DiagResult } from '../core/diagnostics/index.js'
 import { createDiagnose } from '../core/diagnostics/index.js'
+import { consumeEvents } from '../core/events/consume.js'
 import { detectHost } from '../core/host/index.js'
 import { createPreflight } from '../core/preflight/index.js'
 import type { PreflightReport } from '../core/preflight/types.js'
@@ -209,25 +210,31 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra): Promise<
     const op = createDiagnose({ logPath, modsDir })
 
     try {
-      for await (const ev of op.run(extra.signal)) {
-        if (ev.type === 'progress' && progressToken !== undefined) {
-          await extra.sendNotification({
-            method: 'notifications/progress',
-            params: { progressToken, progress: ev.done, total: ev.total, message: ev.label },
-          })
-        } else if (ev.type === 'log') {
-          process.stderr.write(`[blockpilot] ${ev.code}\n`)
-        } else if (ev.type === 'result') {
-          const r = ev.value as DiagResult
-          return {
-            content: [{ type: 'text', text: renderDiagForModel(r) }],
-            structuredContent: r as unknown as Record<string, unknown>,
+      return await consumeEvents<DiagResult, CallToolResult>(op.run(extra.signal), {
+        onProgress: async (ev) => {
+          if (progressToken !== undefined) {
+            await extra.sendNotification({
+              method: 'notifications/progress',
+              params: { progressToken, progress: ev.done, total: ev.total, message: ev.label },
+            })
           }
-        } else if (ev.type === 'failed') {
-          return { content: [{ type: 'text', text: `${ev.code}: ${ev.message}` }], isError: true }
-        }
-      }
-      return { content: [{ type: 'text', text: 'diag finished without a result' }], isError: true }
+        },
+        onLog: (ev) => {
+          process.stderr.write(`[blockpilot] ${ev.code}\n`)
+        },
+        onResult: (r) => ({
+          content: [{ type: 'text', text: renderDiagForModel(r) }],
+          structuredContent: r as unknown as Record<string, unknown>,
+        }),
+        onFailed: (ev) => ({
+          content: [{ type: 'text', text: `${ev.code}: ${ev.message}` }],
+          isError: true,
+        }),
+        onEnd: () => ({
+          content: [{ type: 'text', text: 'diag finished without a result' }],
+          isError: true,
+        }),
+      })
     } catch (err) {
       return { content: [{ type: 'text', text: `diag crashed: ${String(err)}` }], isError: true }
     }
@@ -270,45 +277,32 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra): Promise<
   })
 
   try {
-    for await (const ev of op.run(extra.signal)) {
-      switch (ev.type) {
-        case 'progress':
-          if (progressToken !== undefined) {
-            await extra.sendNotification({
-              method: 'notifications/progress',
-              params: {
-                progressToken,
-                progress: ev.done,
-                total: ev.total,
-                message: ev.label,
-              },
-            })
-          }
-          break
-        case 'log':
-          // stdout 不能碰，日志一律 stderr
-          process.stderr.write(`[blockpilot] ${ev.code}\n`)
-          break
-        case 'result': {
-          const report = ev.value as PreflightReport
-          return {
-            content: [{ type: 'text', text: renderForModel(report) }],
-            structuredContent: report as unknown as Record<string, unknown>,
-          }
+    return await consumeEvents<PreflightReport, CallToolResult>(op.run(extra.signal), {
+      onProgress: async (ev) => {
+        if (progressToken !== undefined) {
+          await extra.sendNotification({
+            method: 'notifications/progress',
+            params: { progressToken, progress: ev.done, total: ev.total, message: ev.label },
+          })
         }
-        case 'failed':
-          return {
-            content: [{ type: 'text', text: `${ev.code}: ${ev.message}` }],
-            isError: true,
-          }
-        default:
-          break
-      }
-    }
-    return {
-      content: [{ type: 'text', text: 'preflight finished without a result' }],
-      isError: true,
-    }
+      },
+      // stdout 不能碰，日志一律 stderr
+      onLog: (ev) => {
+        process.stderr.write(`[blockpilot] ${ev.code}\n`)
+      },
+      onResult: (report) => ({
+        content: [{ type: 'text', text: renderForModel(report) }],
+        structuredContent: report as unknown as Record<string, unknown>,
+      }),
+      onFailed: (ev) => ({
+        content: [{ type: 'text', text: `${ev.code}: ${ev.message}` }],
+        isError: true,
+      }),
+      onEnd: () => ({
+        content: [{ type: 'text', text: 'preflight finished without a result' }],
+        isError: true,
+      }),
+    })
   } catch (err) {
     return {
       content: [{ type: 'text', text: `preflight crashed: ${String(err)}` }],

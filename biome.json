@@ -6,7 +6,12 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["src/**/*.ts", "scripts/**/*.ts"]
+    "includes": [
+      "src/**/*.ts",
+      "scripts/**/*.ts",
+      "integrations/dsh-blockpilot/src/**/*.ts",
+      "integrations/dsh-blockpilot/test/**/*.ts"
+    ]
   },
   "formatter": {
     "enabled": true,
