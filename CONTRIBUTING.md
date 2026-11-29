@@ -65,11 +65,14 @@ E2E-103 / E2E-104 依赖后两个夹具，缺了会记 SKIP。
 - body 写**为什么**和证据，不写「改了哪些文件」——那是 diff 的活
 - 修 bug 的提交尽量带一条会红的用例
 - 不跳过 hook，不 `--amend` 已推送的提交
-- 本地钩子（可选）：`git config core.hooksPath .githooks`，提交前跑 lint + typecheck
+- 本地钩子：`npm install` 会自动接线（`scripts/install-hooks.mjs`），提交前跑 lint + typecheck。
+  不想用就 `git config --unset core.hooksPath`
 
 ## 评审
 
-评审只读 diff，不需要重新探索代码。以下几条是判断题，类型检查与测试兜不住：
+命名与注释直接套 [Google TypeScript Style Guide](docs/reference/google-styleguide/tsguide.md)
+（本地副本，离线可读），本仓库的补充与偏离见 [docs/agents/code-style.md](docs/agents/code-style.md)。
+格式、lint、类型由工具兜住。评审只读 diff，不需要重新探索代码。以下几条是判断题，类型检查与测试兜不住：
 
 - **注释解释「为什么现在这样」**：历史（「以前……怎么错」）放 ADR 或提交信息；
   代码里只留导致当前写法的原因。

@@ -1,0 +1,22 @@
+# 编辑器保存时的基础行为。
+# 缩进与行宽的唯一事实来源是 biome.json —— 这里只镜像它管不到的部分，
+# 两边的一致性由 scripts/style-config.test.ts 校验，改一处必须改另一处。
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# Markdown 行尾两个空格是硬换行，裁掉会把两行并成一行
+[*.md]
+trim_trailing_whitespace = false
+
+# 补丁与快照对空白敏感，不要动
+[*.{diff,patch}]
+trim_trailing_whitespace = false
+insert_final_newline = false
