@@ -70,9 +70,9 @@ E2E-103 / E2E-104 依赖后两个夹具，缺了会记 SKIP。
 
 ## 评审
 
-命名与注释直接套 [Google TypeScript Style Guide](docs/reference/google-styleguide/tsguide.md)
-（本地副本，离线可读），本仓库的补充与偏离见 [docs/agents/code-style.md](docs/agents/code-style.md)。
-格式、lint、类型由工具兜住。评审只读 diff，不需要重新探索代码。以下几条是判断题，类型检查与测试兜不住：
+命名与注释的规则见 [docs/agents/code-style.md](docs/agents/code-style.md)，口径沿袭 Google
+TS Style Guide 并登记了偏离。格式、lint、类型由工具兜住。评审只读 diff，不需要重新探索
+代码。以下几条是判断题，类型检查与测试兜不住：
 
 - **注释解释「为什么现在这样」**：历史（「以前……怎么错」）放 ADR 或提交信息；
   代码里只留导致当前写法的原因。

@@ -19,10 +19,9 @@ Single-context: one `GLOSSARY.md` plus `docs/adr/` at the repo root. See `docs/a
 
 ### 代码风格
 
-命名与注释直接套 Google TypeScript Style Guide（原文在
-`docs/reference/google-styleguide/tsguide.md`，离线可读），本仓库只补差异（文件名、
-测试并置、事件码、线上协议字段）。格式与 lint 以 `biome.json` 为准，编辑器保存行为以
-`.editorconfig` 为准。完整说明见 `docs/agents/code-style.md`。
+命名、注释与格式规则的完整说明见 `docs/agents/code-style.md`：命名与注释沿袭 Google
+TS Style Guide 的口径并登记了四处偏离；格式与 lint 以 `biome.json` 为准，编辑器保存行为以
+`.editorconfig` 为准。
 
 ## 环境
 

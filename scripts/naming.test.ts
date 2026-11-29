@@ -1,8 +1,8 @@
 /**
  * 命名守卫。
  *
- * 命名基线是 Google TypeScript Style Guide §Naming（camelCase / PascalCase /
- * CONSTANT_CASE、缩写当单词、不用 `_` 前后缀），这里把其中能机械判定的三条钉死：
+ * 命名基线见 `docs/agents/code-style.md`（camelCase / PascalCase / CONSTANT_CASE、
+ * 缩写当单词、不用 `_` 前后缀），这里把其中能机械判定的三条钉死：
  * 文件名 kebab-case、声明按 kind 定大小写、缩写不写全大写。其余靠评审。
  *
  * 只扫文件名与声明名，不扫属性名：线上协议字段（`grant_type`、`project_id`、
