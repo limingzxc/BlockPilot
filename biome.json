@@ -9,6 +9,7 @@
     "includes": [
       "src/**/*.ts",
       "scripts/**/*.ts",
+      "scripts/**/*.mjs",
       "integrations/dsh-blockpilot/src/**/*.ts",
       "integrations/dsh-blockpilot/test/**/*.ts"
     ]

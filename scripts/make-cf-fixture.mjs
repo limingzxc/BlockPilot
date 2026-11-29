@@ -7,8 +7,8 @@
  *
  * 用法：node scripts/make-cf-fixture.mjs
  */
-import { strToU8, zipSync } from 'fflate'
 import { writeFileSync } from 'node:fs'
+import { strToU8, zipSync } from 'fflate'
 
 const manifest = {
   manifestType: 'minecraftModpack',

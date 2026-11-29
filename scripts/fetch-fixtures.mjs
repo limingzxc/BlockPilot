@@ -25,7 +25,15 @@ const FIXTURES = [
   {
     url: 'https://api.modrinth.com/v2/version/OihdIimA',
     projectId: 'AANobbMI',
-    path: join(ROOT, 'fixtures', 'mcroot', 'instances', 'good', 'mods', 'sodium-fabric-0.5.13+mc1.20.1.jar'),
+    path: join(
+      ROOT,
+      'fixtures',
+      'mcroot',
+      'instances',
+      'good',
+      'mods',
+      'sodium-fabric-0.5.13+mc1.20.1.jar',
+    ),
   },
 ]
 

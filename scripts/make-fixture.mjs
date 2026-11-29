@@ -74,4 +74,3 @@ for (const [file, body] of [
   writeFileSync(file, zipped)
   console.log('wrote', file, zipped.byteLength, 'bytes')
 }
-

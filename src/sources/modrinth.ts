@@ -16,7 +16,6 @@ export const MODRINTH_API_MCIM = 'https://mod.mcimirror.top/modrinth/v2'
 /** Modrinth 强制要求可识别的 User-Agent，缺了会被 400。规则见 core/user-agent.ts */
 const UA = USER_AGENT
 const BATCH = 100
-const _TIMEOUT_MS = 20_000
 
 export interface ModrinthOptions {
   /** 默认官方；国内可传 MODRINTH_API_MCIM */
