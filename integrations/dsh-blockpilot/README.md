@@ -2,7 +2,7 @@
 
 BlockPilot 的 DeepSeek Harness（DSH）适配层。把 Minecraft 整合包的预检、崩溃诊断、部署与补装暴露成 DSH 工具。
 
-> 状态：M2。5 个只读工具 + `deploy` / `install`；写工具默认不注册，需要 `allowWrite: true` 且走审批。
+> 状态：M2。5 个只读工具 + `deploy` / `install`；写工具默认不注册，需要 `allowWrite: true` 且走审批。已在 DSH `0.2.3-alpha.3` + Node 26 与桌面端 44.7.0（DSH `0.2.2-rc.5`）实测装载、模型对话、审批门禁与后台 job。
 
 ## 安装
 
@@ -70,7 +70,7 @@ M2（`allowWrite: true` 才注册）：
 |---|---|---|
 | 0.3.x | 0.1.x | 0.2.x |
 
-插件依赖 `blockpilot ~0.3.0`；DSH 依赖 `>=0.2.3-alpha.2 <0.3.0`。DSH 升级到 0.3 时，插件开 0.2.0。
+插件依赖 `blockpilot ~0.3.0`；DSH 依赖 `>=0.2.2-rc.5 <0.3.0`。桌面端 44.7.0 自带的 `0.2.2-rc.5` 已实测。DSH 升级到 0.3 时，插件开 0.2.0。
 
 ## 故障排查
 

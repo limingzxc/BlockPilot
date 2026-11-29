@@ -5,7 +5,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import { createInstaller, createPreflight } from 'blockpilot'
 import { BlockPilotToolError } from '../adapter/errors.js'
 import { assertInsideRoot, assertReadableTarget } from '../adapter/guard.js'
-import { jobsOf } from '../adapter/jobs.js'
+import { completedOutcome, jobsOf, outcomeFromError } from '../adapter/jobs.js'
 import { asJson } from '../adapter/json.js'
 import { collectOperation } from '../adapter/operation.js'
 import type { Config } from '../config.js'
@@ -90,7 +90,7 @@ export function registerInstall(ctx: Context, config: Config): void {
           const jobId = jobs.start({
             kind: 'blockpilot-install',
             label: `install ${basename(packPath)} -> ${modsDir}`,
-            owner: exec.agent,
+            owner: exec.agent?.id,
             run(job) {
               const controller = new AbortController()
               const done = (async () => {
@@ -102,11 +102,9 @@ export function registerInstall(ctx: Context, config: Config): void {
                       job.updateProgress(`${doneCount}/${total} ${label}`)
                     },
                   )
-                  job.append(JSON.stringify(result))
-                  return result
+                  return completedOutcome(result)
                 } catch (error) {
-                  job.append(`failed: ${error instanceof Error ? error.message : String(error)}`)
-                  throw error
+                  return outcomeFromError(error)
                 }
               })()
               return { cancel: () => controller.abort(), done }

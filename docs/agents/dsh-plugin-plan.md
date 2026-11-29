@@ -1,6 +1,6 @@
 # BlockPilot × DSH 插件落地计划
 
-- 状态：M3 发布物料已准备（core 0.3.0 / plugin 0.1.0），未执行 npm publish / marketplace 上架；DSH CLI 装载验证仍待 Node 24 + DSH。
+- 状态：M3 发布物料已准备（core 0.3.0 / plugin 0.1.0），未执行 npm publish / marketplace 上架；DSH CLI 装载与工具调用已在 Node 26 + DSH 0.2.3-alpha.3 实测通过（见第 21 节）。
 - 日期：2026-11-25
 - 依据：本地评估报告 `.tmp-dsh-plugin/dsh-plugin-feasibility.md` 的结论 + 18 项已确认决策
 - 目标版本：`blockpilot@0.3.0` + `dsh-blockpilot@0.1.0`
@@ -149,12 +149,12 @@ BlockPilot/
   "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
   "engines": {
     "node": ">=22.19.0",
-    "dsh": ">=0.2.3-alpha.2 <0.3.0"
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.2.0-alpha.1",
-    "@deepseek-ai/dsh-tools": ">=0.2.3-alpha.2 <0.3.0",
-    "@deepseek-ai/dsh-llm": ">=0.2.3-alpha.2 <0.3.0",
+    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.5 <0.3.0",
+    "@deepseek-ai/dsh-llm": ">=0.2.2-rc.5 <0.3.0",
     "@deepseek-ai/schemastery": "~3.20.0-alpha.1"
   },
   "dependencies": {
@@ -172,7 +172,7 @@ BlockPilot/
 }
 ```
 
-> `engines.dsh` 与 `@deepseek-ai/dsh-*` 的 peer 版本按 M0 实测的 `0.2.3-alpha.2` 收紧；`cordis` 是 4.2.0-alpha.1 线，`schemastery` 是 3.20.0-alpha.1 线，不要套 0.2.x 范围。
+> `engines.dsh` 与 `@deepseek-ai/dsh-*` 的 peer 版本下限取 M0 实测的 `0.2.3-alpha.2`，后按 DSH 桌面端 44.7.0 自带的 `0.2.2-rc.5` 放宽到 `>=0.2.2-rc.5`（两版 API 实测兼容）；`cordis` 是 4.2.0-alpha.1 线，`schemastery` 是 3.20.0-alpha.1 线，不要套 0.2.x 范围。
 > `@deepseek-ai/*` 的 peer/dev 版本必须与测试环境一致；不要用 `*`。
 > **开发期**把 `"blockpilot": "~0.3.0"` 改成 `"file:../.."`，否则 `npm install` 会去 npm 找一个还没发布的版本。发布前改回 `~0.3.0`，并让 `prepublishOnly` 校验这个字段。
 
@@ -747,7 +747,7 @@ if (opts.dryRun === true) {
           "version": "0.1.0",
           "publishTimestamp": 0,
           "source": { "type": "npm" },
-          "engines": { "dsh": ">=0.2.3-alpha.2 <0.3.0" }
+          "engines": { "dsh": ">=0.2.2-rc.5 <0.3.0" }
         }
       ]
     }
@@ -765,7 +765,7 @@ if (opts.dryRun === true) {
 |---|---|---|
 | 0.3.x | 0.1.x | 0.2.x |
 
-plugin 依赖 `~0.3.0`；DSH 依赖 `>=0.2.3-alpha.2 <0.3.0`。DSH 升级到 0.3 时，plugin 开 0.2.0。
+plugin 依赖 `~0.3.0`；DSH 依赖 `>=0.2.2-rc.5 <0.3.0`。DSH 升级到 0.3 时，plugin 开 0.2.0。
 
 ---
 
@@ -793,7 +793,7 @@ plugin 依赖 `~0.3.0`；DSH 依赖 `>=0.2.3-alpha.2 <0.3.0`。DSH 升级到 0.3
 ### M0
 
 - [x] `src/index.ts` 导出 10 个新符号，`entry-smoke` 通过（当前 15 个运行时导出，含并行落地的 ADR-0050 `consumeEvents`）。
-- [ ] 插件能在临时 DSH profile 加载，`--dump-config` 显示层（待 Node 24 + DSH；已用真实 Cordis 上下文验证 `ctx.plugin` + `inject`）。
+- [x] 插件能在临时 DSH profile 加载，`--dump-config` 显示层（2026-11-29 用 Node 26 + DSH 0.2.3-alpha.3 实测）。
 - [x] `blockpilot_health` 出现在工具列表（Cordis 上下文测试）。
 - [x] `npm pack --dry-run` 的 tarball 只含 `lib` / `cordis.patch.yml` / README / LICENSE。
 - [x] MCP probe 仍通过。
@@ -812,8 +812,8 @@ plugin 依赖 `~0.3.0`；DSH 依赖 `>=0.2.3-alpha.2 <0.3.0`。DSH 升级到 0.3
 - [x] `deploy --dry-run` 不下载、不写盘。
 - [x] `install --dry-run` 只返回计划。
 - [ ] 真实 deploy 到临时 root 成功（待真实包 + 网络）。
-- [ ] 审批 ask 出现/不出现符合 `writeApproval`（待 DSH 审批服务）。
-- [ ] 后台 job 进度可见；无 jobs 时降级前台（降级有测试，进度待 DSH）。
+- [x] 审批 ask 出现/不出现符合 `writeApproval`（headless 无审批通道时 ask 按拒绝处理；`never` 时不注册钩子）。
+- [x] 后台 job 可启动并返回 jobId；`job_output` 能读到最终 result（进度行未在 headless 采样）。
 - [x] 写路径越界被拒绝。
 
 ### M3
@@ -936,9 +936,9 @@ plugin 依赖 `~0.3.0`；DSH 依赖 `>=0.2.3-alpha.2 <0.3.0`。DSH 升级到 0.3
 
 ### 待补
 
-- **真实 deploy/install**：需要真实整合包 + 网络下载；本地只跑了 dry-run。建议用 `fixtures/fo-6.5.0.mrpack` 在临时 root 跑一次。
-- **审批 end-to-end**：`ask` 的返回形状已按 `PreToolDecision` 类型对齐，但还没有 DSH 审批服务实测。
-- **后台 job end-to-end**：`ctx.get('jobs')` 的降级路径有单元测试；真实 `job_output` / `job_kill` 需要 DSH + `dsh-jobs-local`。
+- **真实 deploy/install**：需要真实整合包 + 网络下载；本地只跑了 dry-run。建议用 `fixtures/fo-6.5.0.mrpack` 在临时 root 跑一次。真实 `install` 已在第 21 节验证。
+- **审批 end-to-end**：`ask` 的返回形状已按 `PreToolDecision` 类型对齐；headless 无审批通道时 fail closed 已在第 21 节验证。
+- **后台 job end-to-end**：`ctx.get('jobs')` 的降级路径有单元测试；真实 jobId / `job_output` 已在第 21 节验证（进度行未采样）。
 - **真实 Operation 取消**：下载中 abort 还没在真实网络下跑过。
 
 ### M2 验收对照
@@ -946,8 +946,8 @@ plugin 依赖 `~0.3.0`；DSH 依赖 `>=0.2.3-alpha.2 <0.3.0`。DSH 升级到 0.3
 - [x] `deploy --dry-run` 不下载、不写盘（core + 插件测试）。
 - [x] `install --dry-run` 只返回计划（插件测试）。
 - [ ] 真实 deploy 到临时 root 成功（待真实包 + 网络）。
-- [ ] 审批 ask 出现/不出现符合 `writeApproval`（待 DSH 审批服务）。
-- [ ] 后台 job 进度可见；无 jobs 时降级前台（降级有测试，进度待 DSH）。
+- [x] 审批 ask 出现/不出现符合 `writeApproval`（headless 无审批通道时 ask 按拒绝处理；`never` 时不注册钩子）。
+- [x] 后台 job 可启动并返回 jobId；`job_output` 能读到最终 result（进度行未在 headless 采样）。
 - [x] 写路径越界被拒绝（`assertInsideRoot` 测试）。
 
 ---
@@ -993,6 +993,46 @@ npm pkg set dependencies.blockpilot="file:../.."   # 回到开发态
 - 3 个真实整合包的 deploy + diag 仍待跑。
 - nightly DSH smoke 仍待 GitHub 跑绿。
 - `blockpilot_update_check` 的真实网络路径仍待跑。
+
+---
+
+## 21. DSH 运行时验证（2026-11-29）
+
+环境：Node `26.13.1`、DSH `0.2.3-alpha.3`（npm alpha 通道）、pnpm `10.34.9`。DSH 与临时 profile 都装在 `.tmp-dsh-plugin/`（git 忽略），未污染全局环境。
+
+验证方法：用 `dsh --profile <name> --from-default-profile headless` 建临时 profile，`dsh plugin add` 装本地插件；再写一个本地 DeepSeek Messages 假服务（`.tmp-dsh-plugin/stub-llm.mjs`）替换 `DEEPSEEK_BASE_URL`，让 headless 真实走完「模型请求 → 工具调用 → 工具结果 → 下一轮」链路。假服务只返回预先指定的工具调用，不参与业务判断。
+
+### 已实测
+
+- `dsh plugin --profile blockpilot-rt add ./integrations/dsh-blockpilot` 成功；`--dump-config` 出现 `# == dsh-blockpilot` 层。
+- 工具列表：`allowWrite: false` 时 5 个只读工具；`allowWrite: true` 时 7 个。`run` / `login` / `accounts` 不出现。
+- `blockpilot_logs`：参数透传正确，返回实例 `logs/` 目录。
+- `blockpilot_preflight`：`fixtures/instance-ok` → `verdict=unknown mods=3 resolved=2 unresolved=1`，与 CLI 一致。
+- `blockpilot_diagnose`：不存在的日志返回 `is_error=true`，错误消息原样到达模型。
+- `blockpilot_deploy({ dryRun: true })`：返回计划（3 files / 2 downloads），临时 root 下没有创建实例目录。
+- 审批：`allowWrite: true` 且 `writeApproval: always` 时调用 `blockpilot_deploy` 被 ask 拦截；headless 没有审批通道，按拒绝处理（fail closed），符合设计。
+- 后台 job：`blockpilot_install` 真实下载 `sodium-fabric-0.5.13+mc1.20.1.jar`（971,552 B）；`job_output` 返回 canonical `InstallResult` JSON 与 `[status: completed]`。
+
+### 桌面端（44.7.0 / DSH 0.2.2-rc.5）
+
+- 桌面端自带 CLI 是 `0.2.2-rc.5`，低于原 `engines.dsh` 下限；把 `engines.dsh` 与 peer 下限放宽到 `>=0.2.2-rc.5` 后，`--dump-config` 正常装载，不再需要 `compatibility.json` 豁免。
+- 用桌面端自带 CLI + 临时 profile 复跑：`blockpilot_preflight` 与后台 `blockpilot_install` 都通过，说明 owner / JobOutcome 修复在 0.2.2-rc.5 同样成立。
+- 已通过 `dsh plugin --profile desktop add ...` 装进真实 desktop profile；桌面端「插件 → 已安装」显示 `dsh-blockpilot` 已启用，无需重启（HMR 生效）。
+- 桌面端模型驱动对话实测通过：模型调用 `blockpilot_preflight` 检查 `fixtures/instance-ok`，返回 `verdict=unknown mods=3 resolved=2 unresolved=1`，与 CLI / headless 一致，并正确解释了 `UNREADABLE_JAR`。
+- 免费模型通道需要本机 Bun；已把 Bun 固定到 `C:\Users\PC\.bun\bin\bun.exe`（1.4.5），并写入用户环境变量 `OUR_FREE_MODEL_BUN`。
+
+### 实测发现并修复
+
+1. **后台 job 的 owner 传错类型**：`owner: exec.agent` 会让 DSH 报 `session "[object Object]" has no live agent`。DSH 只接受会话 id，已改成 `exec.agent?.id`（`tools/deploy.ts`、`tools/install.ts`）。
+2. **`JobHooks.done` 必须 resolve `JobOutcome`**：之前直接返回业务结果对象，`job.status` 变成 `undefined`，`job_output` 报 `value is not lossless JSON`。现在成功返回 `{ status: 'completed', result }`，失败/取消返回 `{ status: 'failed' | 'killed', detail }`（`adapter/jobs.ts` 的 `completedOutcome` / `outcomeFromError`）。
+3. 新增回归测试：`test/background-jobs.test.ts` 校验 owner 是会话 id、outcome 形状正确；插件测试从 14 增至 16，全绿。
+
+### 仍未验证
+
+- 真实 `deploy`（会下载原版 client / libraries / assets），只跑了 dry-run 与真实 `install`。
+- 后台 job 的 `updateProgress` 进度行在 headless 模式下未采样；最终 result 已验证。
+- `job_kill` 触发的真实下载取消。
+- nightly workflow（需要 GitHub）、`npm publish`、marketplace 上架、3 个真实整合包 dogfood。
 
 ---
 

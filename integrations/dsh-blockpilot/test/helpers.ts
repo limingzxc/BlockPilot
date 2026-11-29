@@ -16,8 +16,11 @@ export interface LoadedPlugin {
   fiber: { dispose(): Promise<void> }
 }
 
-/** 用真实 Cordis 上下文装载插件；tools 服务由测试提供。 */
-export async function loadPlugin(config: Record<string, unknown>): Promise<LoadedPlugin> {
+/** 用真实 Cordis 上下文装载插件；tools 服务由测试提供，其余服务可选注入。 */
+export async function loadPlugin(
+  config: Record<string, unknown>,
+  services: Record<string, unknown> = {},
+): Promise<LoadedPlugin> {
   const tools: RegisteredTool[] = []
   const ctx = new Context()
   ctx.provide('tools', {
@@ -25,6 +28,9 @@ export async function loadPlugin(config: Record<string, unknown>): Promise<Loade
       tools.push(definition)
     },
   })
+  for (const [key, value] of Object.entries(services)) {
+    ctx.provide(key, value)
+  }
   const fiber = await ctx.plugin({ name, inject, apply, Config }, config)
   return { ctx, tools, fiber }
 }
