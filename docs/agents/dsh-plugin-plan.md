@@ -1,6 +1,6 @@
 # BlockPilot × DSH 插件落地计划
 
-- 状态：M3 完成（2026-11-30）：`blockpilot@0.3.0` 与 `dsh-blockpilot@0.1.0` 已发布到 npm；干净 profile 从 npm 安装通过（`--dump-config` 出现插件层）；市场索引已托管。DSH CLI 装载与工具调用已在 Node 26 + DSH 0.2.3-alpha.3 与桌面端 0.2.2-rc.5 实测通过（见第 21 节）。
+- 状态：M3 完成。`blockpilot@0.3.0`、`dsh-blockpilot@0.1.0` 与 `0.1.1` 已发布到 npm；两条 DSH 线（0.2.2-rc.5 / 0.2.3-alpha.3）都从 npm 装进干净 profile 验证；市场索引已托管。DSH CLI 装载与工具调用见第 21 节。
 - 日期：2026-11-25
 - 依据：本地评估报告 `.tmp-dsh-plugin/dsh-plugin-feasibility.md` 的结论 + 18 项已确认决策
 - 目标版本：`blockpilot@0.3.0` + `dsh-blockpilot@0.1.0`
@@ -972,6 +972,21 @@ plugin 依赖 `~0.3.0`；DSH 依赖 `>=0.2.2-rc.5 <0.3.0`。DSH 升级到 0.3 �
 - 发布时 `dependencies.blockpilot` 临时改为 `~0.3.0`，`prepublishOnly` 校验通过；发完已改回 `file:../..`（仓库仍是开发态）。
 - 同样的 `0.0.0-stage` 占位残留。
 
+### plugin 0.1.1（2026-12-01）
+
+- 放宽 peer 到两条线：`engines.dsh` / `dsh-llm` / `dsh-tools` 用
+  `>=0.2.2-0 <0.3.0 || >=0.2.3-0 <0.3.0-0`；`cordis` 用 `>=4.0.0-0 <5 || >=4.2.0-0 <5`；
+  `schemastery` 用 `>=3.19.0-0 <4 || >=3.20.0-0 <4`。`-0` 下界是社区规范的要求：
+  裸 `>=0.2.2` 匹配不到 `0.2.2-rc.5`。
+- 清单补齐 `repository` / `homepage` / `bugs` / `keywords` / `author`、`engines.node` 对齐
+  `>=24.9.0`，并按 DS-C 规范声明 `dsh.capabilities` / `dsh.labels`。
+- 发布前检查（`dsh-standards` 1.7.0，ENTRY、static、no-exec、host 0.2.3-alpha.3）：
+  `recognized`，5 项 mandatory 全过、0 FAIL；唯一 WARN 是 DSC-11「声明的能力未被静态观测到」
+  （规范允许的 WARN，不是失败）。开发态 `file:../..` 的 C-3.3 WARN 在发布形态消失。
+- 安装验证：tarball 与 npm 正式版都装进两条线的干净 profile，`--dump-config` 出现插件层，
+  版本为 0.1.1。
+- 市场索引加 0.1.1 条目（publishTimestamp 1796058701），用 DSH `parseMarketIndex` 校验通过。
+
 ### 打包安装冒烟（2026-11-30，已通过）
 
 - core tarball：543 files / 396,832 B，只含 `dist`、README、LICENSE、package.json；没有 `src/`、`fixtures/`、`.tmp-*`。
@@ -1012,7 +1027,7 @@ npm pkg set dependencies.blockpilot="file:../.."   # 回到开发态
 
 - 3 个真实整合包的 deploy 已完成（FO 6.5.0 / Vanilla Perfected 1.0.0 / FPS Modpack 2.6），verify 均 100%；diag 用真实 controlify 崩溃日志验证。
 - nightly DSH smoke 已连续 5 次绿（2026-11-26 至 11-29）。
-- 插件 peer 范围目前只覆盖 cordis 4.2 alpha（DSH 0.2.3 线）；`engines.dsh` 仍写着 `>=0.2.2-rc.5`，用 npm 手装 rc.5 会 peer 冲突。下一版要么收紧 engines，要么放宽 cordis 范围。
+- 插件 peer 范围已在 0.1.1 放宽到 0.2.2 / 0.2.3 两条线，rc.5 与 alpha.3 都从 npm 装通；下一版只需随 DSH 新线补范围。
 
 ---
 

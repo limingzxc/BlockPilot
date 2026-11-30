@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.1 (2026-12-01)
+
+- 放宽 peer 范围，覆盖 DSH 0.2.2 与 0.2.3 两条线：`engines.dsh` /
+  `dsh-llm` / `dsh-tools` 用 `>=0.2.2-0 <0.3.0 || >=0.2.3-0 <0.3.0-0`；
+  `cordis` 允许 `>=4.0.0-0 <5 || >=4.2.0-0 <5`；`schemastery` 允许
+  `>=3.19.0-0 <4 || >=3.20.0-0 <4`。`-0` 下界是社区规范要求的写法：
+  裸 `>=0.2.2` 不包含 `0.2.2-rc.5`。
+- 清单补齐 `repository` / `homepage` / `bugs` / `keywords` / `author`，并声明
+  `dsh.capabilities`（tools:register / network:egress / fs:read / fs:write /
+  subprocess）与空 `dsh.labels`；`engines.node` 对齐 DSH 0.2.2 线的 `>=24.9.0`。
+- 两条线都已实测：`dsh plugin add` 从 tarball 装进干净 profile，`--dump-config`
+  出现插件层。
+- 无行为变更。
+
 ## 0.1.0 (2026-11-25)
 
 首个公开版本（beta）。
