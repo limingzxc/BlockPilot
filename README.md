@@ -26,12 +26,11 @@
 需要 Node 22.19+（`undici` 8 的 engines 要求）。npm 包尚未发布（`blockpilot` 在 registry 上返回 404），目前从源码安装：
 
 ```bash
-git clone https://github.com/limingzxc/BlockPilot.git && cd BlockPilot
-npm install && npm run build && npm link
+npm install -g blockpilot
 blockpilot --help   # 自检，退出码 0 即可用
 ```
 
-发布后可直接 `npm install -g blockpilot`。
+源码方式（参与开发）见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 由 agent 安装时，仓库提供了项目技能 `.trae/skills/blockpilot-install/SKILL.md`：先询问数据目录，再按上面的流程构建、链接并自检。
 
@@ -145,7 +144,7 @@ MCP 提供两个只读工具 `preflight_modpack`、`diagnose_crash`。下载与�
 import { createPreflight, Op, resolveLayout } from 'blockpilot'
 ```
 
-公共面只覆盖 Operation、事件、布局、错误与内容源契约；npm 发布后可直接按包名 import，当前需先 `npm link`。
+公共面只覆盖 Operation、事件、布局、错误与内容源契约；`blockpilot` 已发布到 npm，可直接按包名 import。
 
 ```json
 {
