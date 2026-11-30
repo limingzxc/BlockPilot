@@ -118,6 +118,23 @@ PowerShell 5 的 `Set-Content -Encoding UTF8` 会写 BOM。用它造日志/夹�
 
 或优先用 `scripts/make-*.mjs` / `scripts/fetch-fixtures.mjs` 现成的夹具脚本。
 
+## npm 发布
+
+- 本机默认 registry 是 `https://registry.npmmirror.com`（`npm config get registry`），
+  发布必须显式 `--registry=https://registry.npmjs.org/`，否则推到镜像。
+- 发布后**不要用 `npm view` 判断成败**：它走镜像，缓存会落后几分钟到几十分钟。
+  直读 registry：
+
+  ```bash
+  curl -s https://registry.npmjs.org/-/package/blockpilot/dist-tags
+  curl -s -o /dev/null -w "%{http_code}\n" https://registry.npmjs.org/blockpilot/0.3.2
+  ```
+
+  整包 packument（`/blockpilot`）可能被中间代理缓存，版本详情端点更准。
+- 发布成功会打印 `+ pkg@version`，随后提示 "being processed"；`npm@10.9` 没有
+  `stage` 子命令，`npx npm@11 stage list <pkg>` 可查队列（正常发布时为空）。
+- 令牌走临时 `.npmrc`（权限 600），用完删；不要把 token 写进仓库或 `.npmrc`。
+
 ## 上游接口（实测 2026-11-09）
 
 以下形状用 curl / 真实请求确认过；再遇到「接口是不是变了」先跑一条最小请求，不要凭记忆改解析。
