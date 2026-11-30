@@ -23,18 +23,17 @@
 
 ## 安装
 
-需要 Node 22.19+（`undici` 8 的 engines 要求）。从 0.3.0 起提供 npm 包：
-
-```bash
-npm install -g blockpilot
-```
-
-也可以从源码安装：
+需要 Node 22.19+（`undici` 8 的 engines 要求）。npm 包尚未发布（`blockpilot` 在 registry 上返回 404），目前从源码安装：
 
 ```bash
 git clone https://github.com/limingzxc/BlockPilot.git && cd BlockPilot
 npm install && npm run build && npm link
+blockpilot --help   # 自检，退出码 0 即可用
 ```
+
+发布后可直接 `npm install -g blockpilot`。
+
+由 agent 安装时，仓库提供了项目技能 `.trae/skills/blockpilot-install/SKILL.md`：先询问数据目录，再按上面的流程构建、链接并自检。
 
 数据目录默认 `%APPDATA%\BlockPilot`，macOS 为 `~/Library/Application Support/BlockPilot`，Linux 为 `~/.local/share/blockpilot`。
 
@@ -146,25 +145,26 @@ MCP 提供两个只读工具 `preflight_modpack`、`diagnose_crash`。下载与�
 import { createPreflight, Op, resolveLayout } from 'blockpilot'
 ```
 
-0.3.0 起发布到 npm；公共面只覆盖 Operation、事件、布局、错误与内容源契约。
+公共面只覆盖 Operation、事件、布局、错误与内容源契约；npm 发布后可直接按包名 import，当前需先 `npm link`。
 
 ```json
 {
   "mcpServers": {
     "blockpilot": {
       "command": "node",
-      "args": ["D:/BlockPilot/dist/mcp/server.js"]
+      "args": ["<BlockPilot 仓库>/dist/mcp/server.js"]
     }
   }
 }
 ```
 
-## DSH 插件
+## DSH 插件（可选）
 
-`integrations/dsh-blockpilot` 是 DeepSeek Harness 的适配层，把预检、崩溃诊断、实例校验、日志、更新检查、部署与补装暴露成 DSH 工具。
+`integrations/dsh-blockpilot` 是 DeepSeek Harness 的可选适配层，把预检、崩溃诊断、实例校验、日志、更新检查、部署与补装暴露成 DSH 工具。只在需要工具级审批、后台任务，或宿主没有 shell 时才有必要；普通 CLI / MCP 使用不需要它。
 
 ```bash
-dsh plugin add dsh-blockpilot
+dsh plugin --profile blockpilot-dev add ./integrations/dsh-blockpilot   # 本地开发
+dsh plugin add dsh-blockpilot                                           # 发布后
 ```
 
 写工具（`deploy` / `install`）默认不注册；需要 `allowWrite: true` 并走 DSH 审批。`run` / `login` / `accounts` 永不注册。配置、工具清单与限制见 `integrations/dsh-blockpilot/README.md`，里程碑见 `docs/agents/dsh-plugin-plan.md`。

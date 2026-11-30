@@ -59,6 +59,13 @@ E2E-103 / E2E-104 依赖后两个夹具，缺了会记 SKIP。
 `fixtures/mcroot` 这类大件（真实原版 jar、libraries）不在仓库里，依赖它的用例在干净环境
 会记 SKIP，不是假红。
 
+## 文档与技能
+
+- README 的安装命令必须与 registry 现状一致：npm 包未发布时不要写 `npm install -g blockpilot`，也不要把「发布后可用」写成「已提供」。
+- 命令表由 `src/cli/readme.test.ts` 与 `registry.ts` 对齐，新增命令必须同时改 README。
+- 安装流程（Node 校验、数据目录询问、源码构建、MCP 配置）固化在 `.trae/skills/blockpilot-install/SKILL.md`；改安装方式或 MCP 暴露面时同步更新。
+- DSH 适配层是可选消费者，不是安装前提；新增宿主适配时也按这个口径写文档。
+
 ## 提交
 
 - 一个提交解决一件事，标题 `type(scope): 中文短句`（`fix` / `feat` / `docs` / `test` / `chore`）
