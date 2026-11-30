@@ -1,6 +1,6 @@
 # BlockPilot × DSH 插件落地计划
 
-- 状态：M3 发布物料与打包安装冒烟已通过（core 0.3.0 / plugin 0.1.0），未执行 npm publish / marketplace 上架；DSH CLI 装载与工具调用已在 Node 26 + DSH 0.2.3-alpha.3 与桌面端 0.2.2-rc.5 实测通过（见第 21 节）。
+- 状态：M3 发布物料、打包安装冒烟与市场索引托管已通过（core 0.3.0 / plugin 0.1.0），未执行 npm publish；DSH CLI 装载与工具调用已在 Node 26 + DSH 0.2.3-alpha.3 与桌面端 0.2.2-rc.5 实测通过（见第 21 节）。
 - 日期：2026-11-25
 - 依据：本地评估报告 `.tmp-dsh-plugin/dsh-plugin-feasibility.md` 的结论 + 18 项已确认决策
 - 目标版本：`blockpilot@0.3.0` + `dsh-blockpilot@0.1.0`
@@ -819,7 +819,7 @@ plugin 依赖 `~0.3.0`；DSH 依赖 `>=0.2.2-rc.5 <0.3.0`。DSH 升级到 0.3 �
 ### M3
 
 - [ ] `npm publish` 后干净 profile 可安装（物料已备，待 npm 凭据）。
-- [ ] marketplace 索引通过校验并可安装（索引已通过 `parseMarketIndex`，待 HTTPS 托管与安装验证）。
+- [x] marketplace 索引通过校验并托管：`https://limingzxc.github.io/BlockPilot/index.json`（format=1，icon 200/354 B）；从索引安装待 npm publish。
 - [x] tarball 安装冒烟：发布形态插件 + core tarball 在干净 profile 跑通 preflight（2026-11-30）。
 - [x] 3 个真实整合包 deploy 通过：FO 6.5.0（48 mods）、Vanilla Perfected 1.0.0（85 mods）、FPS Modpack 2.6（10 mods）；verify 全部 100%。diag 用真实崩溃日志单独验证。
 - [x] 文档含安装、配置、工具、权限、故障排查、兼容矩阵。
@@ -980,6 +980,7 @@ plugin 依赖 `~0.3.0`；DSH 依赖 `>=0.2.2-rc.5 <0.3.0`。DSH 升级到 0.3 �
 - headless + 本地假模型调用 `blockpilot_preflight` 返回 `verdict=unknown mods=3 resolved=2 unresolved=1`，与源码运行一致。
 - 发布形态包跑 `npm publish --dry-run`：`prepublishOnly` 通过，77 files / 24.8 kB；只差 npm 登录后正式发布。
 - `site/index.json` 用 DSH `parseMarketIndex` 校验通过（format=1，`dsh-blockpilot@0.1.0`，icon 解析为绝对 HTTPS URL）；图标 354 B，远低于 32 KiB。
+- 索引已托管到 GitHub Pages：`https://limingzxc.github.io/BlockPilot/index.json`（HTTP 200，`format=1`，icon 200 / `image/svg+xml` / 354 B）。
 - `overrides` 只用于本地冒烟；正式发布后由 npm 正常解析 `~0.3.0`，不需要覆盖。
 
 ### 发布命令（待执行）
@@ -1001,7 +1002,7 @@ npm pkg set dependencies.blockpilot="file:../.."   # 回到开发态
 
 ### 待补
 
-- `npm publish` 与 marketplace 上架需要你登录 npm、选静态主机；我没有代执行。
+- `npm publish` 需要登录 npm；marketplace 索引已托管并通过 HTTPS 校验，从索引安装待 npm publish。
 - 3 个真实整合包的 deploy 已完成（FO 6.5.0 / Vanilla Perfected 1.0.0 / FPS Modpack 2.6），verify 均 100%；diag 用真实 controlify 崩溃日志验证。
 - nightly DSH smoke 仍待 GitHub 跑绿。
 - `blockpilot_update_check` 的真实网络路径仍待跑。
@@ -1026,6 +1027,7 @@ npm pkg set dependencies.blockpilot="file:../.."   # 回到开发态
 - 审批：`allowWrite: true` 且 `writeApproval: always` 时调用 `blockpilot_deploy` 被 ask 拦截；headless 没有审批通道，按拒绝处理（fail closed），符合设计。
 - 后台 job：`blockpilot_install` 真实下载 `sodium-fabric-0.5.13+mc1.20.1.jar`（971,552 B）；`job_output` 返回 canonical `InstallResult` JSON 与 `[status: completed]`。
 - 打包冒烟：发布形态插件 tarball + core tarball 在干净 profile 安装（非 link）并跑通 `blockpilot_preflight`，详见第 20 节。
+- 市场索引已托管到 GitHub Pages：`https://limingzxc.github.io/BlockPilot/index.json`，HTTP 200 / format=1 / icon 354 B。
 - `job_kill` 取消：后台 `blockpilot_deploy` 启动后立即 `job_kill`，`job_output` 返回 `[status: killed, cancelled; cancel smoke]`，取消链路真实跑通；取消时尚未创建实例目录，无半成品。
 - `blockpilot_update_check` 真实网络：`fixtures/mcroot/instances/fo`（47 个真实模组）→ `checked=49 upToDate=24 skipped=1 updates=23 failed=2`，与 CLI `--json` 完全一致（CLI 退出码 2，因为有更新但未 `--apply`）。
 - 真实 `deploy`（3 个真实整合包，均复用 `fixtures/mcroot` 的 1.21.1 原版资源）：
@@ -1050,7 +1052,7 @@ npm pkg set dependencies.blockpilot="file:../.."   # 回到开发态
 
 ### 仍未验证
 
-- nightly workflow（需要 GitHub）、`npm publish`、marketplace 上架。
+- nightly workflow（需要 GitHub）、`npm publish`。
 
 ---
 
