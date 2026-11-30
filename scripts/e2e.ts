@@ -27,6 +27,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  truncateSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
@@ -394,6 +395,7 @@ async function withMcp(
     call: (name: string, args: Record<string, unknown>) => Promise<Record<string, unknown>>,
     tools: string[],
   ) => Promise<void>,
+  env?: Record<string, string>,
 ): Promise<void> {
   const { Client } = await import('@modelcontextprotocol/sdk/client/index.js')
   const { StdioClientTransport } = await import('@modelcontextprotocol/sdk/client/stdio.js')
@@ -403,6 +405,7 @@ async function withMcp(
     args: [MCP],
     cwd: REPO,
     stderr: 'pipe',
+    ...(env === undefined ? {} : { env: { ...(process.env as Record<string, string>), ...env } }),
   })
   transport.stderr?.on('data', () => {})
 
@@ -1385,6 +1388,18 @@ const CASES: readonly CaseDef[] = [
         const missingLog = await call('diagnose_crash', { logPath: join(ctx.tmp, 'nope.log') })
         assert(missingLog.isError === true, '不存在的日志应 isError')
 
+        // 20 MB 是读工具的默认上限：稀疏文件，不实际写 21 MB
+        const huge = join(ctx.tmp, 'huge.log')
+        writeFileSync(huge, '')
+        truncateSync(huge, 20 * 1024 * 1024 + 1)
+        const tooLarge = await call('diagnose_crash', { logPath: huge })
+        assert(tooLarge.isError === true, '超过 20 MB 的日志应 isError')
+        const tooLargeText = ((tooLarge.content as { text?: string }[] | undefined) ?? [])[0]?.text
+        assert(
+          tooLargeText?.includes('LOG_TOO_LARGE') === true,
+          `错误信息应带 LOG_TOO_LARGE，实际 ${String(tooLargeText)}`,
+        )
+
         const missingPack = await call('preflight_modpack', {
           path: join(ctx.tmp, 'nope.mrpack'),
         })
@@ -1399,6 +1414,36 @@ const CASES: readonly CaseDef[] = [
           `verdict 期望 crash，实际 ${String(structured.verdict)}`,
         )
       })
+    },
+  },
+
+  {
+    id: 'E2E-036',
+    title: 'MCP 只读允许目录：根外日志被拒绝，根内照常',
+    tier: 0,
+    async run(ctx) {
+      const allowed = join(ctx.tmp, 'allowed-root')
+      mkdirSync(allowed, { recursive: true })
+      const outside = join(ctx.tmp, 'outside.log')
+      cpSync(FO_CRASH_LOG, outside)
+      const inside = join(allowed, 'latest.log')
+      cpSync(FO_CRASH_LOG, inside)
+
+      await withMcp(
+        async (call) => {
+          const denied = await call('diagnose_crash', { logPath: outside })
+          assert(denied.isError === true, '允许目录外的日志应 isError')
+          const text = ((denied.content as { text?: string }[] | undefined) ?? [])[0]?.text
+          assert(
+            text?.includes('PATH_OUTSIDE_ALLOWED_ROOTS') === true,
+            `错误信息应带 PATH_OUTSIDE_ALLOWED_ROOTS，实际 ${String(text)}`,
+          )
+          // 拒绝之后服务仍在：根内的日志照常分析
+          const ok = await call('diagnose_crash', { logPath: inside })
+          assert(ok.isError !== true, '允许目录内的日志应成功')
+        },
+        { BLOCKPILOT_ALLOWED_ROOTS: allowed },
+      )
     },
   },
 

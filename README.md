@@ -152,11 +152,14 @@ import { createPreflight, Op, resolveLayout } from 'blockpilot'
   "mcpServers": {
     "blockpilot": {
       "command": "node",
-      "args": ["<BlockPilot 仓库>/dist/mcp/server.js"]
+      "args": ["<BlockPilot 仓库>/dist/mcp/server.js"],
+      "env": { "BLOCKPILOT_ALLOWED_ROOTS": "D:\\Games" }
     }
   }
 }
 ```
+
+`diagnose_crash` 只读 `.log` / `.txt`，单份上限 20 MB；`BLOCKPILOT_ALLOWED_ROOTS` 可把可读目录限定在指定根下（多个用系统路径分隔符），不设则只保留扩展名与大小边界。
 
 ## DSH 插件（可选）
 

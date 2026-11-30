@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 
 import { Op } from '../events/index.js'
 import type { Operation } from '../events/operation.js'
@@ -12,6 +12,7 @@ import { descriptionSignal, parseCrashReport } from './crash-report.js'
 import { parseFrames } from './frames.js'
 import type { DiagFormat } from './hs-err.js'
 import { analyzeHsErr, detectFormat, parseHsErrFrames } from './hs-err.js'
+import { MAX_LOG_BYTES } from './input.js'
 
 /** 这些 kind 的结论会因「指向了谁」而变；运行时的（Java/内存/显卡）不会。 */
 const ATTRIBUTABLE: ReadonlySet<CrashKind> = new Set(['mod-crash', 'mod-load-failed', 'mixin'])
@@ -72,6 +73,13 @@ export interface DiagOptions {
    * 不给就走缺省：每次全量扫（46 模组约 635ms）。
    */
   readonly index?: ModIndex
+  /**
+   * 日志大小上限，默认 {@link MAX_LOG_BYTES}（20 MB）。
+   *
+   * `readFileSync` 会把整份日志读成字符串；几十上百 MB 的文件既慢又占内存，
+   * 而正常排查只需要崩溃附近的内容。超限直接给 `LOG_TOO_LARGE`，不读盘。
+   */
+  readonly maxBytes?: number
 }
 
 export type DiagVerdict = 'crash' | 'inconclusive' | 'clean'
@@ -103,6 +111,18 @@ export function createDiagnose(opts: DiagOptions): Operation<DiagResult> {
   return defineOperation<DiagResult>('diag', async function* (signal) {
     if (!existsSync(opts.logPath)) {
       yield Op.failed('LOG_NOT_FOUND', `找不到日志：${opts.logPath}`, '先跑一次 run')
+      return
+    }
+
+    // 先看 stat 再读：读进内存之后才发现太大就晚了
+    const maxBytes = opts.maxBytes ?? MAX_LOG_BYTES
+    const size = statSync(opts.logPath).size
+    if (size > maxBytes) {
+      yield Op.failed(
+        'LOG_TOO_LARGE',
+        `日志超过 ${Math.round(maxBytes / 1024 / 1024)} MB：${opts.logPath}`,
+        '先截取崩溃附近的内容，或直接看 latest.log',
+      )
       return
     }
 

@@ -111,6 +111,85 @@ export function assertSafeDownloadUrl(raw: string, extraHosts: readonly string[]
   return url
 }
 
+/** 会被当作重定向处理的响应码。 */
+const REDIRECT_STATUS: ReadonlySet<number> = new Set([301, 302, 303, 307, 308])
+
+/**
+ * 重定向链最多跟几跳。
+ *
+ * 真实链路最多两三跳（github.com → release-assets.githubusercontent.com，
+ * forgecdn → mediafilez），留出余量；再多基本是配置错误或循环。
+ */
+const MAX_REDIRECTS = 5
+
+/**
+ * 校验一跳重定向的目标。
+ *
+ * 只用 `redirect: 'follow'` 时，白名单校验只发生在第一跳：任何能控制响应的
+ * 一方（镜像、被篡改的 CDN、合法域名上的开放跳转）都能把下载引到内网地址，
+ * 形成 SSRF。所以每一跳都回来问同一个白名单函数。
+ *
+ * 本机地址只允许由本机地址跳过去：E2E 的本地 HTTP 服务与本机镜像需要它，
+ * 而公网 URL 把下载引向 127.0.0.1 / 169.254.169.254 没有正当用途。
+ */
+export function resolveRedirectTarget(
+  from: URL,
+  location: string,
+  extraHosts: readonly string[] = [],
+): URL {
+  let next: URL
+  try {
+    // Location 允许相对地址，按当前跳的 URL 解析
+    next = new URL(location, from)
+  } catch {
+    throw new Error(`重定向地址不是合法 URL：${location}`)
+  }
+  try {
+    assertSafeDownloadUrl(next.href, extraHosts)
+  } catch (err) {
+    throw new Error(`重定向被拒绝：${errMessage(err)}`)
+  }
+  if (isLoopback(next.hostname) && !isLoopback(from.hostname)) {
+    throw new Error(`拒绝重定向到本机地址：${next.host}`)
+  }
+  return next
+}
+
+/**
+ * 手动跟随重定向，每一跳都过白名单。
+ *
+ * 不用 `redirect: 'follow'`：undici 会自动跟最多 20 跳，且跟随过程中不再
+ * 校验域名与协议（issue #21）。
+ */
+async function fetchFollowingRedirects(
+  url: string,
+  extraHosts: readonly string[],
+  signal: AbortSignal,
+): Promise<Response> {
+  let current = new URL(url)
+  const seen = new Set([current.href])
+
+  for (let hop = 0; ; hop += 1) {
+    const res = await fetch(current, {
+      signal,
+      redirect: 'manual',
+      headers: { 'User-Agent': USER_AGENT },
+    })
+    if (!REDIRECT_STATUS.has(res.status)) return res
+
+    const location = res.headers.get('location')
+    // 丢掉重定向响应体，否则这条连接不会释放
+    await res.body?.cancel()
+    if (location === null) throw new Error(`HTTP ${res.status} 缺少 Location 头`)
+    if (hop >= MAX_REDIRECTS) throw new Error(`重定向超过 ${MAX_REDIRECTS} 跳，已中止`)
+
+    const next = resolveRedirectTarget(current, location, extraHosts)
+    if (seen.has(next.href)) throw new Error(`重定向循环：${next.href}`)
+    seen.add(next.href)
+    current = next
+  }
+}
+
 /** 文件名只取最后一段，防止 `../../x` 借下载任务写出目标目录。 */
 export function assertSafeFileName(fileName: string): string {
   const name = basename(fileName)
@@ -161,6 +240,7 @@ async function fetchToFile(
   partPath: string,
   algo: Algo,
   signal: AbortSignal,
+  extraHosts: readonly string[],
   idleTimeoutMs: number = IDLE_TIMEOUT_MS,
 ): Promise<{ bytes: number; digest: string; finalUrl: string }> {
   const controller = new AbortController()
@@ -187,11 +267,7 @@ async function fetchToFile(
 
   try {
     arm()
-    const res = await fetch(url, {
-      signal: controller.signal,
-      redirect: 'follow',
-      headers: { 'User-Agent': USER_AGENT },
-    })
+    const res = await fetchFollowingRedirects(url, extraHosts, controller.signal)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     if (res.body === null) throw new Error('empty response body')
 
@@ -283,6 +359,7 @@ export async function downloadOne(
         partPath,
         algo,
         signal,
+        task.allowHosts ?? [],
         opts.idleTimeoutMs,
       )
       // **哈希是唯一裁判**（ADR-0005）。`expectedSize` 只是索引里的元数据，

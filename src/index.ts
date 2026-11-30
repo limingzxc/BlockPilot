@@ -18,9 +18,16 @@ export type { DeployOptions, DeployPlan, DeployResult } from './core/deploy/inde
 export { createDeploy } from './core/deploy/index.js'
 export type { DiagResult, DiagVerdict } from './core/diagnostics/index.js'
 export { createDiagnose } from './core/diagnostics/index.js'
+export type { ReadInputOptions } from './core/diagnostics/input.js'
+export {
+  assertInsideAllowedRoots,
+  assertLogFile,
+  assertModsDir,
+  MAX_LOG_BYTES,
+} from './core/diagnostics/input.js'
 export { createInstaller } from './core/download/index.js'
 export type { InstallResult } from './core/download/types.js'
-export { BlockPilotError, errMessage } from './core/errors.js'
+export { BlockPilotError, errMessage, isBlockPilotError } from './core/errors.js'
 export type { EventSink } from './core/events/consume.js'
 export { consumeEvents } from './core/events/consume.js'
 export type {

@@ -6,7 +6,7 @@
  */
 
 import { existsSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import {
@@ -18,6 +18,8 @@ import {
 import { createContentSources } from '../assembly.js'
 import type { DiagResult } from '../core/diagnostics/index.js'
 import { createDiagnose } from '../core/diagnostics/index.js'
+import { assertLogFile, assertModsDir } from '../core/diagnostics/input.js'
+import { errMessage, isBlockPilotError } from '../core/errors.js'
 import { consumeEvents } from '../core/events/consume.js'
 import { detectHost } from '../core/host/index.js'
 import { createPreflight } from '../core/preflight/index.js'
@@ -27,6 +29,35 @@ import { VERSION } from '../core/version-info.js'
 
 const PREFLIGHT_TOOL = 'preflight_modpack'
 const DIAG_TOOL = 'diagnose_crash'
+
+/**
+ * 允许读取的根目录，来自启动 MCP 的客户端环境。
+ *
+ * 用系统路径分隔符（Windows `;`，其它 `:`）——和 PATH 一样，避免「盘符本身
+ * 带冒号」这种解析歧义。不设时只保留扩展名与大小限制。
+ */
+function allowedReadRoots(): readonly string[] {
+  const raw = process.env.BLOCKPILOT_ALLOWED_ROOTS
+  if (raw === undefined || raw.trim() === '') return []
+  return raw
+    .split(delimiter)
+    .map((s) => s.trim())
+    .filter((s) => s !== '')
+}
+
+/** 输入守卫的失败：稳定机器码 + 人话 + 建议，与 Op.failed 的呈现一致。 */
+function inputError(err: unknown): CallToolResult | null {
+  if (!isBlockPilotError(err)) return null
+  const hint = err.hint === undefined ? '' : `\n${err.hint}`
+  const config =
+    err.code === 'PATH_OUTSIDE_ALLOWED_ROOTS'
+      ? '\n可用 BLOCKPILOT_ALLOWED_ROOTS 配置允许目录（多个用系统路径分隔符隔开）'
+      : ''
+  return {
+    content: [{ type: 'text', text: `${err.code}: ${err.message}${hint}${config}` }],
+    isError: true,
+  }
+}
 
 // 环境变量里有代理就应用。失败不退出——没有代理 MCP 仍然可用
 try {
@@ -99,6 +130,7 @@ const tools: Tool[] = [
       '- 多个 culprit 时，先说第一个，并说明依据；后面的只作为"也可能相关"。',
       '- 直接引用 hint，不要自己发明修复方案。',
       '- verdict=clean 表示日志里没有异常，不等于游戏没崩——可能是被外部杀掉或日志没写完。',
+      '- 只接受 .log / .txt，单份上限 20 MB；设了 BLOCKPILOT_ALLOWED_ROOTS 时路径必须在其下。',
     ].join('\n'),
     inputSchema: {
       type: 'object',
@@ -106,7 +138,7 @@ const tools: Tool[] = [
         logPath: {
           type: 'string',
           description:
-            '日志文件路径，通常是 `<实例>/logs/latest.log`、带时间戳的会话日志、hs_err_pid*.log 或 crash-reports/*.txt。**优先传绝对路径**；只接受 .log / .txt，避免变成任意文件读取。',
+            '日志文件路径，通常是 `<实例>/logs/latest.log`、带时间戳的会话日志、hs_err_pid*.log 或 crash-reports/*.txt。**优先传绝对路径**；只接受 .log / .txt，且不超过 20 MB，避免变成任意文件读取。',
         },
         modsDir: {
           type: 'string',
@@ -186,25 +218,33 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra): Promise<
       }
     }
 
-    const logPath = resolve(rawLog)
-    // 只读诊断输入，不是任意文件读取器：限制在 Minecraft 日志与崩溃报告的扩展名内。
-    // ADR-0001 要求边界写进协议，所以这条也写进了工具描述。
-    if (!/\.(log|txt)$/i.test(logPath)) {
-      return {
-        content: [{ type: 'text', text: `logPath 必须是 .log 或 .txt 文件（收到 ${logPath}）` }],
-        isError: true,
-      }
-    }
-    if (!existsSync(logPath)) {
-      return { content: [{ type: 'text', text: `log not found: ${logPath}` }], isError: true }
-    }
+    // 只读诊断输入，不是任意文件读取器：扩展名、大小、允许目录三条边界
+    // 收在 core 的同一个守卫里（ADR-0001 要求边界写进协议，工具描述里有摘要）
+    const roots = allowedReadRoots()
+    let logPath: string
+    let modsDir: string
+    try {
+      logPath = assertLogFile(rawLog, { allowedRoots: roots })
 
-    // 日志默认在 `<实例>/logs/xxx.log`，所以 mods 目录是 `../mods`
-    const rawModsDir = request.params.arguments?.modsDir
-    const modsDir =
-      typeof rawModsDir === 'string' && rawModsDir.length > 0
-        ? resolve(rawModsDir)
-        : join(dirname(dirname(logPath)), 'mods')
+      // 日志默认在 `<实例>/logs/xxx.log`，所以 mods 目录是 `../mods`。
+      // 显式传的就校验；推断出来的只在存在时校验（不存在时 diag 用空索引）
+      const rawModsDir = request.params.arguments?.modsDir
+      if (typeof rawModsDir === 'string' && rawModsDir.length > 0) {
+        modsDir = assertModsDir(rawModsDir, { allowedRoots: roots })
+      } else {
+        const inferred = join(dirname(dirname(logPath)), 'mods')
+        modsDir = existsSync(inferred) ? assertModsDir(inferred, { allowedRoots: roots }) : inferred
+      }
+    } catch (err) {
+      const failure = inputError(err)
+      if (failure === null) {
+        return {
+          content: [{ type: 'text', text: `diagnose input failed: ${errMessage(err)}` }],
+          isError: true,
+        }
+      }
+      return failure
+    }
 
     const progressToken = request.params._meta?.progressToken
     const op = createDiagnose({ logPath, modsDir })

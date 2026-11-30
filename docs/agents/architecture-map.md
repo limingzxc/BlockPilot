@@ -50,6 +50,8 @@ index.ts             仅入口守卫：判断是否被直接执行
 | 实例状态 / lock | `src/core/instance/lock.ts`（schema、读写、verify）、`update.ts`、`loader-update.ts`；schema 变更先改 ADR-0041 |
 | 实例配置 | `src/core/instance/config.ts`、`src/cli/commands/config.ts`、`run`/`launch`/`deploy` 的读取点 |
 | 诊断输入 | `src/core/diagnostics/index.ts`；格式解析放 `crash.ts` / `hs-err.ts` / `crash-report.ts`，证据发现放 `artifacts.ts` |
+| 诊断输入边界 | `src/core/diagnostics/input.ts`（扩展名 / 20 MB / allowedRoots / realpath）；MCP 与 DSH 只做接线与错误翻译，不要各写一份。见 ADR-0053 |
+| 下载请求边界 | `src/core/download/downloader.ts` 的 `assertSafeDownloadUrl` + `resolveRedirectTarget`；重定向必须逐跳校验，不要改回 `redirect: 'follow'`。见 ADR-0052 |
 | 预检规则 | `src/core/preflight/`：`check.ts`（Java/内存）、`local.ts`（本地依赖/重复/加载器/breaks）、`assets.ts`、`closure-findings.ts`（依赖闭包 → Finding）、`report.ts`（checker 集合、stats 与 verdict 只在这） |
 | 模组元数据格式 | `src/core/modmeta/read.ts`（候选顺序、jar-in-jar、损坏判定）+ `parsers.ts` 注册表；每种格式一个解析器：`fabric.ts`、`quilt.ts`、`mcmod.ts`、`forge-toml.ts`，共享的 JSON 宽松解析与依赖归一化在 `json.ts` / `deps.ts` |
 | 实例身份 | `src/core/instance/identity.ts`（`mmc-pack.json` 的读写、Loader↔uid 表）、`scan.ts` 的读取点、`setup/*` 的写入点 |
@@ -101,6 +103,12 @@ index.ts             仅入口守卫：判断是否被直接执行
   新增码必须进 `FINDING_CODES` 与文档。
 - **lock 是磁盘事实**：`<实例>/.blockpilot/lock.json`；`verify` 只信 lock 与磁盘，不联网。
 - **重跑安全**：deploy 默认不覆盖已有 overrides；update 先下载校验再删旧文件。
+- **重定向逐跳校验**：跟随重定向只走 `downloader.ts` 的 `fetchFollowingRedirects`，
+  每一跳都过域名与协议白名单、限制跳数、检测循环；`redirect: 'follow'` 只校验
+  第一跳，等于白名单失效（ADR-0052）。
+- **读输入边界只有一处**：日志与 mods 目录的扩展名、大小、allowedRoots 与
+  realpath 判断都在 `core/diagnostics/input.ts`；MCP 与 DSH 只翻译错误类型
+  （ADR-0053）。
 - **串联命令用 `consumeValue`**：run / install 这类多 Operation 命令，中间步骤走
   `consumeValue(..., { exitEvent: false })`（`src/cli/consume/index.ts`）拿 result；
   不要直接 `consume` 再手写 `result`/`capture`——事件模式下忘记捕获会静默返回 1。

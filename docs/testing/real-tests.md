@@ -138,13 +138,14 @@ node dist/cli/index.js java install 21 --root fixtures/mcroot
 | E2E-026 | 坏 lock / 坏配置 | 无 lock→1 `LOCK_NOT_FOUND`；坏 JSON / 版本不认识→1 `LOCK_CORRUPT`；`complete:false`→2 且 issues 为空；`CONFIG_CORRUPT` |
 | E2E-027 | `--events` 失败路径 | 缺 target、未知命令、坏代理：stdout 仍只有 ndjson，有且仅有一个 `exit` |
 | E2E-028 | diag 自动选证据 | `logs/` 混放时按 mtime 选最新；`primary.kind=mixin`，嫌疑人 controlify |
-| E2E-029 | MCP 错误输入 | 非日志扩展名 / 不存在的日志与包 → `isError`；连续错误后服务仍能正常响应 |
+| E2E-029 | MCP 错误输入 | 非日志扩展名 / 不存在的日志与包 / 21 MB 日志 → `isError`（后者带 `LOG_TOO_LARGE`）；连续错误后服务仍能正常响应 |
 | E2E-030 | 重复模组 | 两份同 modId 的 jar →2；`BLOCKED`；`DUPLICATE_MOD`；两份文件名都列出 |
 | E2E-031 | 下载中断的半个 jar | →0；`CORRUPT_JAR`；不报 `MISSING_DEPENDENCY`、不判 BLOCKED |
 | E2E-032 | Fabric 模组进 Forge 实例 | →0；`LOADER_MISMATCH`；说明会被跳过；不报缺依赖 |
 | E2E-033 | 1.19+ 缺 assets | →2；`BLOCKED`；`ASSETS_MISSING`；提示 `blockpilot assets 1.20.1` |
 | E2E-034 | 版本隔离下的日志归属 | 当前实例无日志→1；不读另一实例的日志，不点名其模组 |
 | E2E-035 | 真实堆空间崩溃 | `OutOfMemoryError`→2；`out-of-memory`；建议含 `--memory`；不点名模组 |
+| E2E-036 | MCP 只读允许目录 | `BLOCKPILOT_ALLOWED_ROOTS` 外的日志 → `isError`；带 `PATH_OUTSIDE_ALLOWED_ROOTS`；根内日志照常分析 |
 
 ### T1 只读网络（约 40 s，< 1 MB）
 

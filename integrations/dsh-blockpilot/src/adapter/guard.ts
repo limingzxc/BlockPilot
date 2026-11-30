@@ -1,9 +1,27 @@
 import { existsSync, statSync } from 'node:fs'
 import { extname, isAbsolute, relative, resolve } from 'node:path'
+import {
+  assertInsideAllowedRoots,
+  assertLogFile as assertLogInput,
+  assertModsDir as assertModsInput,
+  MAX_LOG_BYTES as CORE_MAX_LOG_BYTES,
+  isBlockPilotError,
+} from 'blockpilot'
 import { BlockPilotToolError } from './errors.js'
 
-/** 单份日志的上限。超过这个大小基本不是「读日志」，而是把工具当文件读取器。 */
-export const MAX_LOG_BYTES = 20 * 1024 * 1024
+/**
+ * 读输入的边界只有一处：core 的 `diagnostics/input.ts`。
+ *
+ * 这里只做错误类型翻译——工具层要 `HarnessError`（带 code / hint），core 不能
+ * 依赖 DSH。扩展名、20 MB 上限、allowedRoots、符号链接解析都在 core 里，
+ * 改规则不要改这份文件。
+ */
+export const MAX_LOG_BYTES = CORE_MAX_LOG_BYTES
+
+function asToolError(err: unknown): unknown {
+  if (!isBlockPilotError(err)) return err
+  return new BlockPilotToolError(err.code, err.message, err.hint)
+}
 
 function isInside(target: string, root: string): boolean {
   const rel = relative(resolve(root), resolve(target))
@@ -12,13 +30,11 @@ function isInside(target: string, root: string): boolean {
 
 /** 读工具的可选收紧：配置了 allowedRoots 就只允许这些目录下的路径。 */
 export function assertInsideAny(target: string, roots: readonly string[] | undefined): void {
-  if (roots === undefined || roots.length === 0) return
-  if (roots.some((root) => isInside(target, root))) return
-  throw new BlockPilotToolError(
-    'PATH_OUTSIDE_ALLOWED_ROOTS',
-    `${target} 不在 allowedRoots 内`,
-    `允许的根目录：${roots.join('、')}`,
-  )
+  try {
+    assertInsideAllowedRoots(target, roots)
+  } catch (err) {
+    throw asToolError(err)
+  }
 }
 
 /** 写工具只允许写到实例根目录下。 */
@@ -58,43 +74,18 @@ export function assertReadableTarget(target: string, allowedRoots?: readonly str
 
 /** 诊断输入：.log / .txt，且不超过 20 MB。 */
 export function assertLogFile(logPath: string, allowedRoots?: readonly string[]): string {
-  const resolved = resolve(logPath)
-  assertInsideAny(resolved, allowedRoots)
-
-  if (!existsSync(resolved)) {
-    throw new BlockPilotToolError('LOG_NOT_FOUND', `找不到日志：${resolved}`)
+  try {
+    return assertLogInput(logPath, { allowedRoots })
+  } catch (err) {
+    throw asToolError(err)
   }
-  const stat = statSync(resolved)
-  if (!stat.isFile()) {
-    throw new BlockPilotToolError('BAD_LOG', `日志路径不是文件：${resolved}`)
-  }
-
-  const ext = extname(resolved).toLowerCase()
-  if (ext !== '.log' && ext !== '.txt') {
-    throw new BlockPilotToolError(
-      'BAD_LOG',
-      `logPath 必须是 .log 或 .txt 文件（收到 ${resolved}）`,
-      '只接受 Minecraft 日志与 crash-report',
-    )
-  }
-  if (stat.size > MAX_LOG_BYTES) {
-    throw new BlockPilotToolError(
-      'LOG_TOO_LARGE',
-      `日志超过 ${Math.round(MAX_LOG_BYTES / 1024 / 1024)} MB：${resolved}`,
-      '先截取崩溃附近的内容，或直接看 latest.log',
-    )
-  }
-  return resolved
 }
 
-/** 目录存在性检查，用于 modsDir / gameDir 这类输入。 */
-export function assertDirectory(dir: string, code: string, message: string): string {
-  const resolved = resolve(dir)
-  if (!existsSync(resolved)) {
-    throw new BlockPilotToolError(code, message)
+/** 诊断归因用的 mods 目录。显式传入时必须存在、是目录且在 allowedRoots 内。 */
+export function assertModsDir(modsDir: string, allowedRoots?: readonly string[]): string {
+  try {
+    return assertModsInput(modsDir, { allowedRoots })
+  } catch (err) {
+    throw asToolError(err)
   }
-  if (!statSync(resolved).isDirectory()) {
-    throw new BlockPilotToolError(code, `${message}（不是目录）`)
-  }
-  return resolved
 }

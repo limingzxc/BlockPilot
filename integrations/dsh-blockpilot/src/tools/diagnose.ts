@@ -1,9 +1,10 @@
+import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { DiagResult } from 'blockpilot'
 import { createDiagnose } from 'blockpilot'
-import { assertDirectory, assertLogFile } from '../adapter/guard.js'
+import { assertLogFile, assertModsDir } from '../adapter/guard.js'
 import { asJson } from '../adapter/json.js'
 import { collectOperation } from '../adapter/operation.js'
 import type { Config } from '../config.js'
@@ -38,14 +39,14 @@ export function registerDiagnose(ctx: Context, config: Config): void {
       timeoutMs: 60_000,
       async execute(args, exec) {
         const logPath = assertLogFile(args.logPath, config.allowedRoots)
+        // 显式传的 modsDir 要校验；推断出来的只在存在时校验（不存在时 diag 用空索引）
+        const inferred = join(dirname(dirname(logPath)), 'mods')
         const modsDir =
           args.modsDir === undefined || args.modsDir === ''
-            ? join(dirname(dirname(logPath)), 'mods')
-            : assertDirectory(
-                args.modsDir,
-                'MODS_DIR_NOT_FOUND',
-                `找不到 mods 目录：${args.modsDir}`,
-              )
+            ? existsSync(inferred)
+              ? assertModsDir(inferred, config.allowedRoots)
+              : inferred
+            : assertModsDir(args.modsDir, config.allowedRoots)
 
         const op = createDiagnose({ logPath, modsDir })
         return asJson(await collectOperation(op, exec.signal))

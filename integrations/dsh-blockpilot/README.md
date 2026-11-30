@@ -82,7 +82,7 @@ M2（`allowWrite: true` 才注册）：
 - **`LOCK_NOT_FOUND`**：实例还没通过 `deploy` 装过，没有 `.blockpilot/lock.json`；`verify` / `update_check` 只对 deploy 出来的实例有效。
 - **`verdict=unknown`**：有模组没能校验，不等于 ok；不要说“没问题”。
 - **deploy 直接前台跑、没有 jobId**：profile 里没有 `dsh-jobs-local` / `dsh-tool-jobs`；装上就会走后台，否则自动降级。
-- **日志被拒绝**：`blockpilot_diagnose` 只收 `.log` / `.txt`，单文件 ≤ 20 MB。
+- **日志被拒绝**：`blockpilot_diagnose` 只收 `.log` / `.txt`，单文件 ≤ 20 MB；显式传的 `modsDir` 也必须在 `allowedRoots` 内。
 
 ## 开发
 

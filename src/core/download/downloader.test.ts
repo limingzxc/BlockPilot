@@ -15,7 +15,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 
-import { assertSafeDownloadUrl, downloadOne, verifyExisting } from './downloader.js'
+import {
+  assertSafeDownloadUrl,
+  downloadOne,
+  resolveRedirectTarget,
+  verifyExisting,
+} from './downloader.js'
 import type { DownloadTask, Mirror } from './types.js'
 
 const BODY = Buffer.from('hello blockpilot — this is a fake mod file')
@@ -37,12 +42,44 @@ before(async () => {
         res.writeHead(200)
         res.end(OTHER)
         return
+      case '/redirect-good':
+        res.writeHead(302, { location: '/good' })
+        res.end()
+        return
+      case '/redirect-loop-a':
+        res.writeHead(302, { location: '/redirect-loop-b' })
+        res.end()
+        return
+      case '/redirect-loop-b':
+        res.writeHead(302, { location: '/redirect-loop-a' })
+        res.end()
+        return
+      case '/redirect-outside':
+        res.writeHead(302, { location: 'https://evil.example.com/x.jar' })
+        res.end()
+        return
+      case '/redirect-http':
+        res.writeHead(302, { location: 'http://evil.example.com/x.jar' })
+        res.end()
+        return
       case '/stall':
         // 头发完了就不动了：模拟半死不活的连接（没有 FIN，也没有 RST）
         res.writeHead(200, { 'content-type': 'application/octet-stream' })
         res.write(BODY.subarray(0, 4))
         return
       default:
+        // /redirect-chain/3 → /redirect-chain/2 → … → /good
+        {
+          const chain = /^\/redirect-chain\/(\d+)$/.exec(req.url ?? '')
+          if (chain !== null) {
+            const left = Number(chain[1])
+            res.writeHead(302, {
+              location: left === 0 ? '/good' : `/redirect-chain/${left - 1}`,
+            })
+            res.end()
+            return
+          }
+        }
         res.writeHead(404)
         res.end()
     }
@@ -191,6 +228,76 @@ test('域名白名单收在下载层：陌生域名默认拒绝，--allow-host �
   assert.throws(
     () => assertSafeDownloadUrl('http://evil.example.com/x.jar', ['.example.com']),
     /只允许 https/,
+  )
+})
+
+test('重定向到同一主机时照常下载，finalUrl 是最终落点', async () => {
+  const t = task('/redirect-good', 'redirected.jar')
+  const out = await downloadOne(t, [direct], signal)
+  assert.equal(out.bytes, BODY.byteLength)
+  assert.equal(out.finalUrl, `${baseUrl}/good`)
+  assert.deepEqual(readFileSync(t.destPath), BODY)
+})
+
+test('重定向到白名单外的域名被拒绝，不留半成品（issue #21）', async () => {
+  const t = task('/redirect-outside', 'outside.jar')
+  await assert.rejects(
+    () => downloadOne(t, [direct], signal),
+    /重定向被拒绝：拒绝下载：域名不在白名单/,
+  )
+  assert.equal(existsSync(t.destPath), false)
+})
+
+test('重定向降级到 http 被拒绝', async () => {
+  const t = task('/redirect-http', 'downgrade.jar')
+  await assert.rejects(
+    () => downloadOne(t, [direct], signal),
+    /重定向被拒绝：拒绝下载：只允许 https/,
+  )
+})
+
+test('重定向循环被识别，不会一直跟到上限', async () => {
+  const t = task('/redirect-loop-a', 'loop.jar')
+  await assert.rejects(() => downloadOne(t, [direct], signal), /重定向循环/)
+})
+
+test('重定向跳数有上限，正常链路不受影响', async () => {
+  const ok = await downloadOne(task('/redirect-chain/3', 'chain-ok.jar'), [direct], signal)
+  assert.equal(ok.bytes, BODY.byteLength)
+
+  await assert.rejects(
+    () => downloadOne(task('/redirect-chain/8', 'chain-too-long.jar'), [direct], signal),
+    /重定向超过 5 跳/,
+  )
+})
+
+test('每一跳都过白名单：公网地址不能把下载引到本机（SSRF）', () => {
+  // 真实链路：GitHub Release 资产从 github.com 跳到 release-assets.githubusercontent.com
+  assert.equal(
+    resolveRedirectTarget(
+      new URL('https://github.com/x/y/releases/download/v1/z.zip'),
+      'https://release-assets.githubusercontent.com/github-production-release-asset/x',
+    ).hostname,
+    'release-assets.githubusercontent.com',
+  )
+  // 公网 → 本机：这就是 SSRF 想拿到的那一跳
+  assert.throws(
+    () =>
+      resolveRedirectTarget(
+        new URL('https://cdn.modrinth.com/data/x.jar'),
+        'https://127.0.0.1:8080/admin',
+      ),
+    /拒绝重定向到本机地址/,
+  )
+  // 本机 → 本机：E2E 的本地服务与本机镜像还要能用
+  assert.equal(
+    resolveRedirectTarget(new URL('http://127.0.0.1:1234/a'), '/b').href,
+    'http://127.0.0.1:1234/b',
+  )
+  // 陌生域名照旧拒绝，错误信息说明发生在重定向这一跳
+  assert.throws(
+    () => resolveRedirectTarget(new URL('https://github.com/a'), 'https://evil.example.com/x.jar'),
+    /重定向被拒绝：.*不在白名单/,
   )
 })
 

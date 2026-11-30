@@ -16,6 +16,7 @@ import {
   assertInsideAny,
   assertInsideRoot,
   assertLogFile,
+  assertModsDir,
   assertReadableTarget,
   MAX_LOG_BYTES,
 } from '../src/adapter/guard.js'
@@ -75,6 +76,28 @@ test('assertInsideAny allows the root and descendants, rejects outsiders', () =>
     assert.doesNotThrow(() => assertInsideAny(child, [dir]))
     assert.throws(
       () => assertInsideAny(join(dir, '..', 'outside'), [dir]),
+      (error: unknown) =>
+        error instanceof BlockPilotToolError && error.code === 'PATH_OUTSIDE_ALLOWED_ROOTS',
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('assertModsDir maps core input codes to tool errors', () => {
+  const dir = tempDir()
+  try {
+    const mods = join(dir, 'instance', 'mods')
+    mkdirSync(mods, { recursive: true })
+    assert.equal(assertModsDir(mods), mods)
+
+    assert.throws(
+      () => assertModsDir(join(dir, 'instance', 'missing')),
+      (error: unknown) =>
+        error instanceof BlockPilotToolError && error.code === 'MODS_DIR_NOT_FOUND',
+    )
+    assert.throws(
+      () => assertModsDir(mods, [join(dir, 'elsewhere')]),
       (error: unknown) =>
         error instanceof BlockPilotToolError && error.code === 'PATH_OUTSIDE_ALLOWED_ROOTS',
     )
