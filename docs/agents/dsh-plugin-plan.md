@@ -1,6 +1,6 @@
 # BlockPilot × DSH 插件落地计划
 
-- 状态：M3 发布物料已准备（core 0.3.0 / plugin 0.1.0），未执行 npm publish / marketplace 上架；DSH CLI 装载与工具调用已在 Node 26 + DSH 0.2.3-alpha.3 实测通过（见第 21 节）。
+- 状态：M3 发布物料与打包安装冒烟已通过（core 0.3.0 / plugin 0.1.0），未执行 npm publish / marketplace 上架；DSH CLI 装载与工具调用已在 Node 26 + DSH 0.2.3-alpha.3 与桌面端 0.2.2-rc.5 实测通过（见第 21 节）。
 - 日期：2026-11-25
 - 依据：本地评估报告 `.tmp-dsh-plugin/dsh-plugin-feasibility.md` 的结论 + 18 项已确认决策
 - 目标版本：`blockpilot@0.3.0` + `dsh-blockpilot@0.1.0`
@@ -811,15 +811,16 @@ plugin 依赖 `~0.3.0`；DSH 依赖 `>=0.2.2-rc.5 <0.3.0`。DSH 升级到 0.3 �
 
 - [x] `deploy --dry-run` 不下载、不写盘。
 - [x] `install --dry-run` 只返回计划。
-- [ ] 真实 deploy 到临时 root 成功（待真实包 + 网络）。
+- [x] 真实 deploy 成功：`fo-6.5.0.mrpack` → `fixtures/mcroot/instances/dogfood`，50 files / 48 mods，post-check `ok`，`verify` 50/50。
 - [x] 审批 ask 出现/不出现符合 `writeApproval`（headless 无审批通道时 ask 按拒绝处理；`never` 时不注册钩子）。
-- [x] 后台 job 可启动并返回 jobId；`job_output` 能读到最终 result（进度行未在 headless 采样）。
+- [x] 后台 job 可启动并返回 jobId；`job_output` 能读到运行中进度行与最终 result。
 - [x] 写路径越界被拒绝。
 
 ### M3
 
 - [ ] `npm publish` 后干净 profile 可安装（物料已备，待 npm 凭据）。
-- [ ] marketplace 索引通过校验并可安装（索引已备，待 HTTPS 托管）。
+- [ ] marketplace 索引通过校验并可安装（索引已通过 `parseMarketIndex`，待 HTTPS 托管与安装验证）。
+- [x] tarball 安装冒烟：发布形态插件 + core tarball 在干净 profile 跑通 preflight（2026-11-30）。
 - [ ] 3 个真实整合包 deploy + diag 通过（待跑）。
 - [x] 文档含安装、配置、工具、权限、故障排查、兼容矩阵。
 - [x] 写工具默认关；beta 标识存在。
@@ -906,7 +907,7 @@ plugin 依赖 `~0.3.0`；DSH 依赖 `>=0.2.2-rc.5 <0.3.0`。DSH 升级到 0.3 �
 
 ### 待补
 
-- `blockpilot_update_check` 只测了 `LOCK_NOT_FOUND`，还没在真实 lock + 网络下跑过；M2 前补一次。
+- `blockpilot_update_check` 已在第 21 节用真实 lock + 网络补测，结果与 CLI 一致。
 - 真实 Operation 的取消（下载中 abort）留到 M2 的 deploy/install 测试。
 - `verify` / `update_check` 的 canonical value 仍带完整 `lock`（约 25 KB）；模型只看 render，问题不大，M3 可投影成摘要。
 
@@ -936,18 +937,18 @@ plugin 依赖 `~0.3.0`；DSH 依赖 `>=0.2.2-rc.5 <0.3.0`。DSH 升级到 0.3 �
 
 ### 待补
 
-- **真实 deploy/install**：需要真实整合包 + 网络下载；本地只跑了 dry-run。建议用 `fixtures/fo-6.5.0.mrpack` 在临时 root 跑一次。真实 `install` 已在第 21 节验证。
+- **真实 deploy/install**：真实 `install` 与 `deploy` 都已在第 21 节验证（FO 6.5.0 → `fixtures/mcroot/instances/dogfood`，post-check `ok`，verify 50/50）。
 - **审批 end-to-end**：`ask` 的返回形状已按 `PreToolDecision` 类型对齐；headless 无审批通道时 fail closed 已在第 21 节验证。
-- **后台 job end-to-end**：`ctx.get('jobs')` 的降级路径有单元测试；真实 jobId / `job_output` 已在第 21 节验证（进度行未采样）。
+- **后台 job end-to-end**：`ctx.get('jobs')` 的降级路径有单元测试；真实 jobId、进度行与 `job_output` 已在第 21 节验证。
 - **真实 Operation 取消**：下载中 abort 还没在真实网络下跑过。
 
 ### M2 验收对照
 
 - [x] `deploy --dry-run` 不下载、不写盘（core + 插件测试）。
 - [x] `install --dry-run` 只返回计划（插件测试）。
-- [ ] 真实 deploy 到临时 root 成功（待真实包 + 网络）。
+- [x] 真实 deploy 成功：`fo-6.5.0.mrpack` → `fixtures/mcroot/instances/dogfood`，50 files / 48 mods，post-check `ok`，`verify` 50/50。
 - [x] 审批 ask 出现/不出现符合 `writeApproval`（headless 无审批通道时 ask 按拒绝处理；`never` 时不注册钩子）。
-- [x] 后台 job 可启动并返回 jobId；`job_output` 能读到最终 result（进度行未在 headless 采样）。
+- [x] 后台 job 可启动并返回 jobId；`job_output` 能读到运行中进度行与最终 result。
 - [x] 写路径越界被拒绝（`assertInsideRoot` 测试）。
 
 ---
@@ -967,8 +968,19 @@ plugin 依赖 `~0.3.0`；DSH 依赖 `>=0.2.2-rc.5 <0.3.0`。DSH 升级到 0.3 �
 - `package.json`：`dsh.bundle.patch`、`engines.dsh`、peer/dev 版本、`prepublishOnly` 校验。
 - `CHANGELOG.md` 写入 0.1.0 内容。
 - `site/index.json` + `site/icons/blockpilot.svg`（≤ 32 KiB）+ `site/README.md` 发布步骤。
-- `npm pack --dry-run`：23.5 kB / 77 files。
+- `npm pack`：77 files / 24,794 B。
 - 未执行 `npm publish`（需要 npm 凭据，且发布前要把 `blockpilot` 改成 `~0.3.0`）。
+
+### 打包安装冒烟（2026-11-30，已通过）
+
+- core tarball：543 files / 396,832 B，只含 `dist`、README、LICENSE、package.json；没有 `src/`、`fixtures/`、`.tmp-*`。
+- plugin tarball：77 files，只含 `lib`、`cordis.patch.yml`、README、CHANGELOG、LICENSE、package.json。
+- 用发布形态插件 tarball（`dependencies.blockpilot = "~0.3.0"`）装进干净 `bppack` profile；profile 的 `pnpm-workspace.yaml` 用 `overrides` 把 `blockpilot` 指到本地 core tarball。
+- 安装结果是实体包（非 link），`node_modules/blockpilot` 为 0.3.0；`--dump-config` 出现 `dsh-blockpilot` 层。
+- headless + 本地假模型调用 `blockpilot_preflight` 返回 `verdict=unknown mods=3 resolved=2 unresolved=1`，与源码运行一致。
+- 发布形态包跑 `npm publish --dry-run`：`prepublishOnly` 通过，77 files / 24.8 kB；只差 npm 登录后正式发布。
+- `site/index.json` 用 DSH `parseMarketIndex` 校验通过（format=1，`dsh-blockpilot@0.1.0`，icon 解析为绝对 HTTPS URL）；图标 354 B，远低于 32 KiB。
+- `overrides` 只用于本地冒烟；正式发布后由 npm 正常解析 `~0.3.0`，不需要覆盖。
 
 ### 发布命令（待执行）
 
@@ -1009,9 +1021,15 @@ npm pkg set dependencies.blockpilot="file:../.."   # 回到开发态
 - `blockpilot_logs`：参数透传正确，返回实例 `logs/` 目录。
 - `blockpilot_preflight`：`fixtures/instance-ok` → `verdict=unknown mods=3 resolved=2 unresolved=1`，与 CLI 一致。
 - `blockpilot_diagnose`：不存在的日志返回 `is_error=true`，错误消息原样到达模型。
+- `blockpilot_diagnose` 真实崩溃日志：`testdata/instances/crash/logs/controlify-mixin.log` → `verdict=crash`、`lines=14`、`frames=6`、culprit `Controlify` score=220，与 CLI `diag --json` 一致。
 - `blockpilot_deploy({ dryRun: true })`：返回计划（3 files / 2 downloads），临时 root 下没有创建实例目录。
 - 审批：`allowWrite: true` 且 `writeApproval: always` 时调用 `blockpilot_deploy` 被 ask 拦截；headless 没有审批通道，按拒绝处理（fail closed），符合设计。
 - 后台 job：`blockpilot_install` 真实下载 `sodium-fabric-0.5.13+mc1.20.1.jar`（971,552 B）；`job_output` 返回 canonical `InstallResult` JSON 与 `[status: completed]`。
+- 打包冒烟：发布形态插件 tarball + core tarball 在干净 profile 安装（非 link）并跑通 `blockpilot_preflight`，详见第 20 节。
+- `job_kill` 取消：后台 `blockpilot_deploy` 启动后立即 `job_kill`，`job_output` 返回 `[status: killed, cancelled; cancel smoke]`，取消链路真实跑通；取消时尚未创建实例目录，无半成品。
+- `blockpilot_update_check` 真实网络：`fixtures/mcroot/instances/fo`（47 个真实模组）→ `checked=49 upToDate=24 skipped=1 updates=23 failed=2`，与 CLI `--json` 完全一致（CLI 退出码 2，因为有更新但未 `--apply`）。
+- 真实 `deploy`：`fixtures/fo-6.5.0.mrpack` → `fixtures/mcroot/instances/dogfood`，50 files / 48 mods / 63 overrides，post-check `verdict=ok`（1 条 `JAVA_OLDER_PRESENT` info）；随后 `blockpilot_verify` → `okAll=true checked=50 ok=50 issues=0`。
+- 后台进度：deploy 运行中 `job_output(wait: false)` 返回 `[status: running, 14/50 e4mc-fabric-6.1.1.jar]`，`updateProgress` 进度行可见；随后 `wait: true` 拿到 completed 结果。
 
 ### 桌面端（44.7.0 / DSH 0.2.2-rc.5）
 
@@ -1029,10 +1047,7 @@ npm pkg set dependencies.blockpilot="file:../.."   # 回到开发态
 
 ### 仍未验证
 
-- 真实 `deploy`（会下载原版 client / libraries / assets），只跑了 dry-run 与真实 `install`。
-- 后台 job 的 `updateProgress` 进度行在 headless 模式下未采样；最终 result 已验证。
-- `job_kill` 触发的真实下载取消。
-- nightly workflow（需要 GitHub）、`npm publish`、marketplace 上架、3 个真实整合包 dogfood。
+- nightly workflow（需要 GitHub）、`npm publish`、marketplace 上架、另外 2 个真实整合包 dogfood。
 
 ---
 
