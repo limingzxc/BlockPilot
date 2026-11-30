@@ -1012,7 +1012,6 @@ npm pkg set dependencies.blockpilot="file:../.."   # 回到开发态
 
 - 3 个真实整合包的 deploy 已完成（FO 6.5.0 / Vanilla Perfected 1.0.0 / FPS Modpack 2.6），verify 均 100%；diag 用真实 controlify 崩溃日志验证。
 - nightly DSH smoke 已连续 5 次绿（2026-11-26 至 11-29）。
-- `blockpilot_update_check` 的真实网络路径仍待跑。
 - 插件 peer 范围目前只覆盖 cordis 4.2 alpha（DSH 0.2.3 线）；`engines.dsh` 仍写着 `>=0.2.2-rc.5`，用 npm 手装 rc.5 会 peer 冲突。下一版要么收紧 engines，要么放宽 cordis 范围。
 
 ---
@@ -1038,6 +1037,7 @@ npm pkg set dependencies.blockpilot="file:../.."   # 回到开发态
 - 市场索引已托管到 GitHub Pages：`https://limingzxc.github.io/BlockPilot/index.json`，HTTP 200 / format=1 / icon 354 B。
 - `job_kill` 取消：后台 `blockpilot_deploy` 启动后立即 `job_kill`，`job_output` 返回 `[status: killed, cancelled; cancel smoke]`，取消链路真实跑通；取消时尚未创建实例目录，无半成品。
 - `blockpilot_update_check` 真实网络：`fixtures/mcroot/instances/fo`（47 个真实模组）→ `checked=49 upToDate=24 skipped=1 updates=23 failed=2`，与 CLI `--json` 完全一致（CLI 退出码 2，因为有更新但未 `--apply`）。
+- `blockpilot_update_check` 复验（2026-12-01，发布后、不装 DSH，用 `loadPlugin` 直接执行工具）：两条真实 lock 各 1 个文件——Modrinth `sodium 0.5.11 → 0.5.13`；CurseForge 无 key（MCIM 镜像）`JEI 9827054 → 9882487`。两条 `failed` 均为空。
 - 真实 `deploy`（3 个真实整合包，均复用 `fixtures/mcroot` 的 1.21.1 原版资源）：
   - Fabulously Optimized 6.5.0 → `dogfood`：50 files / 48 mods / 63 overrides，post-check `ok`，verify 50/50。
   - Vanilla Perfected 1.0.0 → `dogfood-vp`：97 files / 85 mods / 98 overrides，post-check `ok`，verify 97/97。

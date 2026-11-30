@@ -158,7 +158,7 @@ node dist/cli/index.js java install 21 --root fixtures/mcroot
 | E2E-105 | setup 只算不装 | `setup 1.21.1 --dry-run`→0；任务数 > 20；root 下无 `libraries/` |
 | E2E-106 | 未验证依赖默认不装 | FO `--dry-run`→0；默认「没有需要自动补装」；加 `--include-unverified` 才出计划；目标目录未创建 |
 | E2E-107 | MCP 预检 | `preflight_modpack(demo.mrpack)` 有 `structuredContent.verdict` |
-| E2E-108 | `update` 只读检查 | 真实 lock 反查 Modrinth：`checked ≥ 40`，`applied` 为空，`lock.json` 字节不变 |
+| E2E-108 | `update` 只读检查 | 自造真实 lock（sodium 0.5.11）反查 Modrinth：`checked=1`，`from` 为 lock 版本、`to` 不同，`applied` 为空，`lock.json` 字节不变 |
 | E2E-109 | `deploy` slug 不存在 | →1；说清是 slug 查询失败；不创建 `instances/` |
 | E2E-110 | `assets --dry-run` | 首次安装第二步：对象数 > 1000；不创建 `assets/objects/` |
 

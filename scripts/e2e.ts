@@ -301,7 +301,6 @@ const REQUIRES: Readonly<Record<string, readonly string[]>> = {
   'E2E-104': [join(FIX, 'cf-pack.zip')],
   'E2E-106': [join(FIX, 'fo-6.5.0.mrpack')],
   'E2E-107': [join(FIX, 'demo.mrpack')],
-  'E2E-108': [MCROOT],
   'E2E-110': [MCROOT],
   'E2E-201': [MCROOT],
   'E2E-202': [MCROOT],
@@ -1793,9 +1792,43 @@ const CASES: readonly CaseDef[] = [
     title: 'update 只读检查：真实 lock 能反查，且不改文件',
     tier: 1,
     async run(ctx) {
-      const lockFile = join(MCROOT, 'instances', 'fo', '.blockpilot', 'lock.json')
+      // 不再依赖 fixtures/mcroot/instances/fo 上的人工 lock：那份文件不在仓库里，
+      // 干净检出会 ENOENT。这里自造一份 lock，版本 id 是真实的历史版本
+      // （sodium 0.5.11 / 1.20.1 fabric），反查仍走真实 Modrinth。
+      const root = join(ctx.tmp, 'update-root')
+      const gameDir = join(root, 'instances', 'check')
+      mkdirSync(join(gameDir, 'mods'), { recursive: true })
+      mkdirSync(join(gameDir, '.blockpilot'), { recursive: true })
+      const lockFile = join(gameDir, '.blockpilot', 'lock.json')
+      writeFileSync(
+        lockFile,
+        JSON.stringify(
+          {
+            version: 1,
+            pack: { name: 'update-check', kind: 'mrpack', file: 'test.mrpack' },
+            target: {
+              gameVersion: '1.20.1',
+              loader: { kind: 'fabric', version: '0.15.11' },
+            },
+            complete: true,
+            files: [
+              {
+                path: 'mods/sodium.jar',
+                sha1: '0000000000000000000000000000000000000000',
+                size: 968419,
+                source: 'modrinth',
+                projectId: 'AANobbMI',
+                versionId: 'ygf8cVZg',
+              },
+            ],
+          },
+          null,
+          2,
+        ),
+      )
       const before = readFileSync(lockFile, 'utf8')
-      const r = await ctx.cli(['update', '--root', MCROOT, '--instance', 'fo', '--json'], {
+
+      const r = await ctx.cli(['update', '--root', root, '--instance', 'check', '--json'], {
         timeoutMs: 300_000,
       })
       // 有更新时 exit 2（只检查不改），全部最新时 0；两者都是正常结论
@@ -1804,9 +1837,17 @@ const CASES: readonly CaseDef[] = [
         `update 退出码期望 0/2，实际 ${String(r.code)}${snippet(r)}`,
       )
       const j = parseJson(r, 'update --json')
-      assert(asNumber(j.checked, 'checked') >= 40, 'checked 期望 ≥ 40')
-      asArray(j.updates, 'updates')
-      asArray(j.failed, 'failed')
+      assert(asNumber(j.checked, 'checked') === 1, 'checked 期望 1')
+      const updates = asArray(j.updates, 'updates')
+      assert(updates.length === 1, `updates 期望 1 条，实际 ${String(updates.length)}`)
+      const first = asRecord(updates[0], 'update')
+      assert(first.from === 'ygf8cVZg', `from 期望 lock 里的版本，实际 ${String(first.from)}`)
+      assert(
+        typeof first.to === 'string' && first.to !== 'ygf8cVZg',
+        `to 应是另一个版本，实际 ${String(first.to)}`,
+      )
+      assert(first.source === 'modrinth', `source 期望 modrinth，实际 ${String(first.source)}`)
+      assert(asArray(j.failed, 'failed').length === 0, `failed 期望为空`)
       assert(asArray(j.applied, 'applied').length === 0, '未加 --apply 时 applied 必须为空')
       assert(asArray(j.applyFailed, 'applyFailed').length === 0, '未加 --apply 时不该有替换失败')
       // 默认只读是 update 最重要的承诺：检查一次不该动实例里的任何字节
