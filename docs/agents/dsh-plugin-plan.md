@@ -63,6 +63,8 @@
 | Q17 | MCP 桥接定位 | A：README 兼容节，不单独维护 |
 | Q18 | 计划位置 | A：`docs/agents/dsh-plugin-plan.md` |
 
+Q14 的完整理由、配对规则与矩阵守卫见 [ADR-0054](../adr/0054-independent-versions.md)。
+
 ---
 
 ## 3. 架构
