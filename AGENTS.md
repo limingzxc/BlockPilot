@@ -31,4 +31,5 @@ TS Style Guide 的口径并登记了四处偏离；格式与 lint 以 `biome.jso
 ## DSH 插件
 
 `integrations/dsh-blockpilot` 是 DSH 适配层。发布步骤见 `docs/agents/dsh-release.md`；
+「上架商店」与索引源、第三方目录的抓取规则见 `docs/agents/dsh-distribution.md`；
 里程碑、兼容矩阵与运行时验证记录见 `docs/agents/dsh-plugin-plan.md`。

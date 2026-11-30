@@ -8,8 +8,9 @@ fixtures/
 _tmp/
 .tmp-*
 
-# AI 工作日志（决策结论已落在 docs/adr/）
-.workbuddy/memory/
+# 本地 AI 工作目录（记忆、IDE 技能与生成物，不入库）
+.workbuddy/
+.trae/
 
 *.log
 # testdata 里的日志是测试输入，不是运行产生的日志

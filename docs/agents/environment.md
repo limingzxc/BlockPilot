@@ -6,10 +6,14 @@
 
 - `api.github.com` 通常可用；**`github.com:443` 可能被拦**（实测 TCP 超时，
   但 `github.com:22` 与 `140.82.112.3:443` 是通的）。
-- 本地代理默认 `http://127.0.0.1:53179`，环境变量已设 `HTTPS_PROXY`。
-  `curl` 认它；**Node 的 `fetch` 不认**，项目里的 `applyProxy()` 只在 CLI 入口生效。
-- curl 直连与走代理都试过是通的；若直连失败，加 `-x http://127.0.0.1:53179`。
-  地址可用 `BLOCKPILOT_PROXY` 覆盖。
+- 代理地址在 `$HTTPS_PROXY` 里，**端口每次连接都不同**（实测过 53179 / 51968 /
+  52200 / 52746）。不要写死，也不要抄上一轮的地址。`curl` 认这个变量；
+  **Node 的 `fetch` 不认**，项目里的 `applyProxy()` 只在 CLI 入口生效。
+- 看当前值用 `printenv HTTPS_PROXY`。`env | grep -i proxy` 会顺带打印
+  `CODEBUDDY_MCP_CONFIG`——几 MB、含凭据的 JSON，别用。
+- CLI 启动时打印的代理地址（如 `· 走代理 http://127.0.0.1:51968`）可能与环境变量不同，
+  它读系统代理；以 `$HTTPS_PROXY` 实际能否连通为准。
+- 直连失败时加 `-x "$HTTPS_PROXY"`；需要覆盖时设 `BLOCKPILOT_PROXY`。
 
 ## Git 与推送
 

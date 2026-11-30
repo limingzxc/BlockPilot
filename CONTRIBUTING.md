@@ -61,9 +61,10 @@ E2E-103 / E2E-104 依赖后两个夹具，缺了会记 SKIP。
 
 ## 文档与技能
 
-- README 的安装命令必须与 registry 现状一致：npm 包未发布时不要写 `npm install -g blockpilot`，也不要把「发布后可用」写成「已提供」。
+- 面向用户的文案（README、插件 README、市场索引、仓库描述）按 [docs/agents/doc-style.md](docs/agents/doc-style.md) 写；那里只放工具判不了的判断题。
+- README 的安装段只写命令与前置条件，不写「是否已发布」；发布状态由 `npm view blockpilot version` 回答，写进文档就会过期。
 - 命令表由 `src/cli/readme.test.ts` 与 `registry.ts` 对齐，新增命令必须同时改 README。
-- 安装流程（Node 校验、数据目录询问、源码构建、MCP 配置）固化在 `.trae/skills/blockpilot-install/SKILL.md`；改安装方式或 MCP 暴露面时同步更新。
+- 安装流程（Node 校验、数据目录询问、npm 安装、自检、MCP 配置）写在 README 的「安装」与「程序接口」两节；改安装方式或 MCP 暴露面时同步更新。
 - DSH 适配层是可选消费者，不是安装前提；新增宿主适配时也按这个口径写文档。
 
 ## 提交
