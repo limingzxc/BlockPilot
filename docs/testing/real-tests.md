@@ -207,6 +207,9 @@ T0–T4 已实现（58 条）。`--tier 2,3` 会真的下载、并打开一个�
 
 T2 之后会写盘、占用带宽、开游戏窗口，**不作为默认**。CI 跑 T0：夹具用
 `scripts/make-*.mjs` 现造，没有大件的用例自动 SKIP（`--tier 2` 在 `CI=true` 下也会被拒绝）。
+T1（联网只读）在 DSH nightly 里跑 `npm run e2e -- --tier 1 --no-build`，同样让缺大件的
+用例 SKIP——这条线防的是「网络路径在本地能过、合进去就烂」。`--no-build` 是因为
+workflow 已经单独构建过；沙箱里也用同一套（见 `docs/agents/environment.md`）。
 
 ## 5. 缺陷与修复（2026-10-28）
 
@@ -268,3 +271,7 @@ FO 14.1.2 + MC 26.2，本机无 Java）。
 - 修掉一个 knownIssue → 删标记，用例转 PASS；`XPASS` 出现说明标记忘了删。
 - 用例只断言**契约**（退出码、稳定字段、文件事实），不断言文案排版——否则改个措辞
   就要改测试，测试会先于产品腐烂。
+- **`requires` 必须逐条列用例真正读取的文件**，不要用父目录代替。目录存在不代表文件在：
+  E2E-108 曾把 `MCROOT` 写进 `requires`，实际读的是 `instances/fo/.blockpilot/lock.json`，
+  干净检出里一直红着没人发现。拿不到稳定夹具就自造（E2E-108 现在在 `ctx.tmp` 里写
+  lock，仍走真实网络）。

@@ -89,6 +89,19 @@ registry 上有个废弃的同名包，装出来会打印 `This is not the tsc c
 迭代时只跑改到的文件（`npx tsx --test src/core/xxx.test.ts`），提交前跑全量。
 Biome 的格式与 import 排序问题 `typecheck` 不会报，手工改完先 `npm run lint:fix` 能省掉一轮 `check`。
 
+### 沙箱构建与 `--no-build`
+
+WorkBuddy 沙箱会拦截 `npm run build` 里的 `clean`：`fs.rmSync` 被 safe-delete 垫片接管，
+等 genie-trash 超时后报 `ETIMEDOUT`。dist 需要重建时用不清目录的那条：
+
+```bash
+rm -rf dist && npm run build:dist
+```
+
+`npm run e2e` 自带构建；已经构建过就加 `--no-build`，否则它会停在同一处。
+`npx biome` 解析到的是 registry 上另一个包（`biome@0.3.3`），不是 `@biomejs/biome`；
+用 `npm run lint`，或 `./node_modules/.bin/biome`。
+
 ## 本机 PowerShell
 
 PowerShell 5 的 `Set-Content -Encoding UTF8` 会写 BOM。用它造日志/夹具时，靠

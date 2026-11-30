@@ -41,3 +41,29 @@ jobs:
           # grep 插件层才能真正卡住这类回归。
           dsh --profile nightly --dump-config | tee /tmp/nightly-config.yml
           grep -q "name: dsh-blockpilot" /tmp/nightly-config.yml
+
+  # T1 只读联网（真实 Modrinth / CurseForge / 真实包预检）。
+  # CI 主流程只跑 T0，离线可证；这条线专门盯「本地能过、合进去就烂」的网络路径。
+  # 大件夹具不在仓库里，对应用例 SKIP，E2E-107/108/109 会真跑。
+  e2e-readonly:
+    runs-on: ubuntu-latest
+    env:
+      CI: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - run: node scripts/make-fixture.mjs
+
+      - run: npm run e2e -- --tier 1 --no-build
+        env:
+          HTTPS_PROXY: ''
+          HTTP_PROXY: ''

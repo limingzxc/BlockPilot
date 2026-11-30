@@ -707,65 +707,17 @@ if (opts.dryRun === true) {
 
 ## 11. 发布
 
-### core `0.3.0`
-
-- 移除 `"private": true`。
-- 加 `"files": ["dist", "README.md", "LICENSE"]`，避免把 `fixtures/`、`src/` 打进 tarball。
-- 公共 API 审查：只保留 `src/index.ts` 的导出；新增 10 个符号写进 README。
-- `VERSION` / `package.json` 同步。
-- `npm publish`。
-
-### plugin `0.1.0`
-
-- `dsh.bundle.patch` 指向 `cordis.patch.yml`。
-- `engines.dsh` 与 marketplace 索引一致。
-- `peerDependencies` 与 `devDependencies` 版本一致。
-- `npm publish`。
-
-### marketplace
-
-- 用 DSH 的参考生成器或手写 `index.json`：
-
-```json
-{
-  "format": 1,
-  "title": { "en": "BlockPilot", "zh": "BlockPilot" },
-  "plugins": [
-    {
-      "name": "dsh-blockpilot",
-      "title": { "en": "BlockPilot (beta)", "zh": "BlockPilot（beta）" },
-      "description": {
-        "en": "Preflight, diagnose, deploy and repair Minecraft modpacks.",
-        "zh": "Minecraft 整合包预检、崩溃诊断、部署与补装。"
-      },
-      "icon": "icons/blockpilot.svg",
-      "author": "liming",
-      "homepage": "https://github.com/limingzxc/BlockPilot#readme",
-      "repository": { "url": "https://github.com/limingzxc/BlockPilot" },
-      "versions": [
-        {
-          "version": "0.1.0",
-          "publishTimestamp": 0,
-          "source": { "type": "npm" },
-          "engines": { "dsh": ">=0.2.2-rc.5 <0.3.0" }
-        }
-      ]
-    }
-  ]
-}
-```
-
-- `publishTimestamp` 用实际发布时间（Unix 秒）。
-- 图标 ≤ 32 KiB；索引与 `icons/` 并排放在 GitHub Pages。
-- HTTPS 托管；不把索引放在不可信网络。
+步骤以 `docs/agents/dsh-release.md` 为准：发布前检查、tarball 冒烟、publish、registry 回读、
+市场索引与发布后验证都在那里。这里只保留兼容矩阵与历史记录。
 
 ### 兼容矩阵
 
 | blockpilot | dsh-blockpilot | DSH |
 |---|---|---|
-| 0.3.x | 0.1.x | 0.2.x |
+| 0.3.x | 0.1.x | 0.2.x（0.2.2 / 0.2.3 两条线） |
 
-plugin 依赖 `~0.3.0`；DSH 依赖 `>=0.2.2-rc.5 <0.3.0`。DSH 升级到 0.3 时，plugin 开 0.2.0。
+plugin 依赖 `~0.3.0`；DSH 依赖范围见 `package.json` 的 `engines.dsh`。DSH 升级到 0.3 时，
+plugin 开 0.2.0。
 
 ---
 

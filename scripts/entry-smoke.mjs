@@ -11,6 +11,7 @@ const REQUIRED = {
   assertLogFile: 'function',
   assertModsDir: 'function',
   MAX_LOG_BYTES: 'number',
+  ERROR_CODES: 'object',
   createVerify: 'function',
   checkUpdates: 'function',
   updateLoader: 'function',

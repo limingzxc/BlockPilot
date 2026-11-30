@@ -55,7 +55,9 @@
 - **测试**：改 `core/` 就带一条单测——并置、`node:test`、不联网、秒级；CLI 表面归
   `scripts/e2e.ts` 黑盒
 - **注册表**：新事件码进 `events/<域>.ts` + `payloads.ts`；新 Finding 进 `FINDING_CODES` +
-  `docs/finding-codes.md`；新命令进 `COMMANDS` + README 命令表。typecheck 会指出漏掉的 switch
+  `docs/finding-codes.md`；新稳定错误码进 `src/core/error-codes.ts` + `docs/agents/error-codes.md`
+  （`error-codes.test.ts` 对照源码与文档）；新命令进 `COMMANDS` + README 命令表。typecheck 会
+  指出漏掉的 switch
 - **领域词**：以 `GLOSSARY.md` 为准；造新词先改它
 - **输出边界**：`src/core/**` 不写 `console.*`，状态变化只能变成 `OpEvent`
 

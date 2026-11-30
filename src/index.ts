@@ -27,6 +27,8 @@ export {
 } from './core/diagnostics/input.js'
 export { createInstaller } from './core/download/index.js'
 export type { InstallResult } from './core/download/types.js'
+export type { ErrorCode } from './core/error-codes.js'
+export { ERROR_CODES } from './core/error-codes.js'
 export { BlockPilotError, errMessage, isBlockPilotError } from './core/errors.js'
 export type { EventSink } from './core/events/consume.js'
 export { consumeEvents } from './core/events/consume.js'

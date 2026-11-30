@@ -67,6 +67,8 @@
     "@deepseek-ai/dsh-tools": "0.2.3-alpha.2",
     "@deepseek-ai/schemastery": "3.20.0-alpha.1",
     "@types/node": "^26.6.5",
+    "@types/semver": "^7.8.0",
+    "semver": "^7.8.6",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }
