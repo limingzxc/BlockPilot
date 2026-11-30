@@ -12,6 +12,9 @@ BlockPilot 的 DeepSeek Harness（DSH）适配层。把 Minecraft 整合包的�
 # 从本地 checkout 安装（开发期）
 dsh plugin --profile blockpilot-dev add ./integrations/dsh-blockpilot
 
+# 桌面端：装进 desktop profile，然后在「插件 → 已安装」确认启用
+dsh plugin --profile desktop add ./integrations/dsh-blockpilot
+
 # 发布后
 dsh plugin add dsh-blockpilot
 ```

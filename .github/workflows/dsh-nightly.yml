@@ -37,4 +37,7 @@ jobs:
       - name: Install plugin into a throwaway profile
         run: |
           dsh plugin --profile nightly add ./integrations/dsh-blockpilot
-          dsh --profile nightly --dump-config
+          # 兼容性不符时 DSH 只会 stderr 警告并跳过该 bundle，退出码仍是 0；
+          # grep 插件层才能真正卡住这类回归。
+          dsh --profile nightly --dump-config | tee /tmp/nightly-config.yml
+          grep -q "name: dsh-blockpilot" /tmp/nightly-config.yml
