@@ -1,10 +1,25 @@
 {
   "name": "blockpilot",
-  "version": "0.3.0",
+  "version": "0.3.2",
   "type": "module",
-  "description": "AI-drivable Minecraft launcher core — reference implementation",
+  "description": "Command-line Minecraft launcher core: install modpacks, preflight, run, diagnose. Reference implementation.",
+  "keywords": [
+    "minecraft",
+    "launcher",
+    "modpack",
+    "modrinth",
+    "curseforge",
+    "cli",
+    "mcp",
+    "fabric",
+    "forge"
+  ],
   "license": "MIT",
-  "files": ["dist", "README.md", "LICENSE"],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "engines": {
     "node": ">=22.19.0"
   },

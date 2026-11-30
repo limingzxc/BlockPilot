@@ -1,8 +1,11 @@
 # dsh-blockpilot
 
-BlockPilot 的 DeepSeek Harness（DSH）适配层。把 Minecraft 整合包的预检、崩溃诊断、部署与补装暴露成 DSH 工具。
+BlockPilot 的 DeepSeek Harness（DSH）适配层：把 Minecraft 整合包的预检、崩溃诊断、实例校验、部署与补装暴露成 DSH 工具。
 
-> 状态：`0.1.1` 已发布到 npm（beta）。5 个只读工具 + `deploy` / `install`；写工具默认不注册，需要 `allowWrite: true` 且走审批。peer 范围覆盖 DSH `0.2.2` 与 `0.2.3` 两条线（rc.5 与 0.2.3-alpha.3 均已实测），写工具审批与后台 job 在两条线上验证过。
+[![npm](https://img.shields.io/npm/v/dsh-blockpilot?logo=npm&color=cb3837)](https://www.npmjs.com/package/dsh-blockpilot)
+[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+状态 `0.1.1`（beta）。五个只读工具默认注册；`deploy` / `install` 默认不注册，需要 `allowWrite` 且走审批。peer 覆盖 DSH `0.2.2` 与 `0.2.3` 两条线，两条线上的写工具审批与后台 job 都已实测。
 
 ## 安装
 
@@ -15,7 +18,7 @@ dsh plugin add dsh-blockpilot
 # 从本地 checkout 安装（开发期）
 dsh plugin --profile blockpilot-dev add ./integrations/dsh-blockpilot
 
-# 桌面端：装进 desktop profile，然后在「插件 → 已安装」确认启用
+# 桌面端：装进 desktop profile，再到「插件 → 已安装」确认启用
 dsh plugin --profile desktop add dsh-blockpilot
 ```
 
@@ -52,7 +55,7 @@ dsh plugin --profile desktop add dsh-blockpilot
 
 ## 工具
 
-M1（只读）：
+只读，默认注册：
 
 - `blockpilot_preflight`：检查整合包或实例目录能否运行。
 - `blockpilot_diagnose`：读崩溃日志，判断根因并尽量指认模组。
@@ -60,10 +63,10 @@ M1（只读）：
 - `blockpilot_logs`：列出实例日志。
 - `blockpilot_update_check`：检查模组更新，不应用。
 
-M2（`allowWrite: true` 才注册）：
+写工具，`allowWrite: true` 才注册：
 
-- `blockpilot_deploy`：安装整合包；`dryRun` 只返回计划；正式执行后台 job。
-- `blockpilot_install`：补装缺失依赖；`dryRun` 只返回计划；正式执行后台 job。
+- `blockpilot_deploy`：安装整合包；`dryRun` 只返回计划，正式执行走后台 job。
+- `blockpilot_install`：补装缺失依赖；`dryRun` 只返回计划，正式执行走后台 job。
 
 `run` / `login` / `accounts` 永不注册。
 
@@ -73,15 +76,15 @@ M2（`allowWrite: true` 才注册）：
 |---|---|---|
 | 0.3.x | 0.1.x | 0.2.x |
 
-插件依赖 `blockpilot ~0.3.0`；DSH 依赖 `>=0.2.2-rc.5 <0.3.0`。桌面端 44.7.0 自带的 `0.2.2-rc.5` 已实测。DSH 升级到 0.3 时，插件开 0.2.0。
+插件依赖 `blockpilot ~0.3.0`，DSH 依赖 `>=0.2.2-rc.5 <0.3.0`。DSH 升到 0.3 时，插件开 0.2.0。
 
 ## 故障排查
 
 - **看不到 `blockpilot_deploy` / `blockpilot_install`**：正常。写工具默认不注册，先把 `allowWrite` 设为 `true`。
 - **`NEED_JAVA`**：Forge / NeoForge 需要 Java 跑 installer；在配置里给 `java`，或先跑 `blockpilot java install`。
 - **`LOCK_NOT_FOUND`**：实例还没通过 `deploy` 装过，没有 `.blockpilot/lock.json`；`verify` / `update_check` 只对 deploy 出来的实例有效。
-- **`verdict=unknown`**：有模组没能校验，不等于 ok；不要说“没问题”。
-- **deploy 直接前台跑、没有 jobId**：profile 里没有 `dsh-jobs-local` / `dsh-tool-jobs`；装上就会走后台，否则自动降级。
+- **`verdict=unknown`**：有模组没能校验，不等于 ok；不要说「没问题」。
+- **deploy 直接前台跑、没有 jobId**：profile 里没有 `dsh-jobs-local` / `dsh-tool-jobs`；装上就走后台，否则自动降级。
 - **日志被拒绝**：`blockpilot_diagnose` 只收 `.log` / `.txt`，单文件 ≤ 20 MB；显式传的 `modsDir` 也必须在 `allowedRoots` 内。
 
 ## 开发

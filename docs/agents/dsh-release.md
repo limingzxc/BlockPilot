@@ -38,7 +38,7 @@ npm pkg set dependencies.blockpilot="~0.3.0"
 npm pack
 ```
 
-`npm pack --dry-run` 的文件列表只应有 `lib/`、`cordis.patch.yml`、`README.md`、
+`npm pack --dry-run` 的文件列表只应有 `lib/`、`cordis.patch.yml`、`icon.svg`、`README.md`、
 `CHANGELOG.md`、`LICENSE`、`package.json`；出现 `src/`、`test/`、`.tgz` 就是 `files` 写错了。
 
 装进两条线的干净 profile（tarball 路径换成实际文件；`.tmp-dsh` 里没有全局 `dsh` 时，

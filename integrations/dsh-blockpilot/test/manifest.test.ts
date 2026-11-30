@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import test from 'node:test'
 import { satisfies } from 'semver'
 
@@ -12,6 +12,7 @@ import { satisfies } from 'semver'
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
   version: string
   files: string[]
+  icon?: string
   engines: { node: string; dsh: string }
   peerDependencies: Record<string, string>
   devDependencies: Record<string, string>
@@ -20,6 +21,11 @@ const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url),
     capabilities?: string[]
     labels?: string[]
     bundle?: { patch?: string }
+    catalog?: {
+      category?: string
+      summary?: { en?: string; zh?: string }
+      capabilities?: string[]
+    }
   }
 }
 
@@ -86,6 +92,9 @@ const LABELS = new Set([
   'mirror',
 ])
 
+/** 商店目录（dsh-plugin-shop）接受的七个分类。 */
+const CATEGORIES = new Set(['tool', 'provider', 'ui', 'workflow', 'integration', 'theme', 'other'])
+
 test('peer 范围必须接受实际构建用的 dev 版本', () => {
   for (const [name, range] of Object.entries(pkg.peerDependencies)) {
     const dev = pkg.devDependencies[name]
@@ -139,6 +148,31 @@ test('dsh 清单字段在规范闭集内', () => {
   for (const label of pkg.dsh.labels ?? []) {
     assert.ok(LABELS.has(label), `未知 label：${label}`)
   }
+})
+
+test('商店目录元数据在 schema 范围内', () => {
+  const catalog = pkg.dsh.catalog
+  assert.ok(catalog !== undefined, 'dsh.catalog 缺失：商店只能从 description 推断')
+  assert.ok(CATEGORIES.has(catalog.category ?? ''), `未知 category：${catalog.category}`)
+  for (const lang of ['en', 'zh'] as const) {
+    const text = catalog.summary?.[lang] ?? ''
+    assert.ok(
+      text.length >= 1 && text.length <= 200,
+      `summary.${lang} 长度 ${text.length}，要求 1–200`,
+    )
+  }
+  const capabilities = catalog.capabilities ?? []
+  assert.ok(capabilities.length <= 20, 'catalog.capabilities 超过 20 项')
+  for (const item of capabilities) {
+    assert.ok(item.length >= 1 && item.length <= 64, `capability 长度 ${item.length}，要求 1–64`)
+  }
+})
+
+test('商店图标在包里且不超限', () => {
+  assert.equal(pkg.icon, 'icon.svg')
+  assert.ok(pkg.files.includes('icon.svg'), 'files 未包含 icon.svg')
+  const { size } = statSync(new URL('../icon.svg', import.meta.url))
+  assert.ok(size > 0 && size <= 32 * 1024, `图标 ${size} B，要求 ≤ 32 KiB`)
 })
 
 test('发布形态的依赖指向 registry 版本', () => {
