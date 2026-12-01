@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { cleanup, loadPlugin, makeInstance, tempRoot } from './helpers.js'
 
-test('plugin loads in a real Cordis context and registers the five read-only tools', async () => {
+test('plugin loads in a real Cordis context and registers the eight zero-risk tools', async () => {
   const root = tempRoot()
   try {
     makeInstance(root)
@@ -12,7 +12,10 @@ test('plugin loads in a real Cordis context and registers the five read-only too
     assert.deepEqual(
       tools.map((tool) => tool.name).sort(),
       [
+        'blockpilot_accounts',
         'blockpilot_diagnose',
+        'blockpilot_java',
+        'blockpilot_launch',
         'blockpilot_logs',
         'blockpilot_preflight',
         'blockpilot_update_check',

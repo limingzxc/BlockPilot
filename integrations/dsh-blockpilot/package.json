@@ -1,6 +1,6 @@
 {
   "name": "dsh-blockpilot",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "BlockPilot tools for DeepSeek Harness: preflight, diagnose, deploy and repair Minecraft modpacks.",
   "license": "MIT",
   "author": "liming",
@@ -52,8 +52,8 @@
     "catalog": {
       "category": "tool",
       "summary": {
-        "en": "Preflight, diagnose, deploy and repair Minecraft modpacks from DSH.",
-        "zh": "在 DSH 里预检、诊断、部署与补装 Minecraft 整合包。"
+        "en": "Preflight, diagnose, deploy and repair Minecraft modpacks from DSH, and generate the launch command.",
+        "zh": "在 DSH 里预检、诊断、部署与补装 Minecraft 整合包，并生成启动命令（不代启动）。"
       },
       "capabilities": [
         "fs:read",
@@ -72,7 +72,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "tsx --test \"test/**/*.test.ts\"",
-    "prepublishOnly": "node -e \"const p=require('./package.json'); if (p.dependencies.blockpilot !== '~0.3.0') { console.error('publish 前把 dependencies.blockpilot 改成 ~0.3.0'); process.exit(1) }\""
+    "prepublishOnly": "node -e \"const p=require('./package.json'); if (p.dependencies.blockpilot !== '~0.4.0') { console.error('publish 前把 dependencies.blockpilot 改成 ~0.4.0'); process.exit(1) }\""
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": ">=4.0.0-0 <5 || >=4.2.0-0 <5",

@@ -9,7 +9,15 @@ import { ERROR_CODES } from 'blockpilot'
  * 适配层只允许两种码：core 的稳定码，或这里登记的适配层专用码。
  * core 的码表由 `error-codes.test.ts` 守着；这条测试防的是适配层自造新码。
  */
-const ADAPTER_CODES = new Set(['BAD_TARGET', 'NO_RESULT', 'PATH_OUTSIDE_ROOT', 'WRITE_DISABLED'])
+const ADAPTER_CODES = new Set([
+  'AUTH_ACCOUNT_NOT_FOUND',
+  'BAD_JAVA_MAJOR',
+  'BAD_MEMORY',
+  'BAD_TARGET',
+  'NO_RESULT',
+  'PATH_OUTSIDE_ROOT',
+  'WRITE_DISABLED',
+])
 const PATTERN = /new BlockPilotToolError\(\s*'([A-Z0-9_]+)'/g
 const SRC = fileURLToPath(new URL('../src', import.meta.url))
 

@@ -12,8 +12,8 @@
         "zh": "BlockPilot（beta）"
       },
       "description": {
-        "en": "Preflight, diagnose, deploy and repair Minecraft modpacks.",
-        "zh": "Minecraft 整合包预检、崩溃诊断、部署与补装。"
+        "en": "Preflight, diagnose, deploy and repair Minecraft modpacks, and generate launch commands.",
+        "zh": "Minecraft 整合包预检、崩溃诊断、部署补装，并生成启动命令。"
       },
       "icon": "icons/blockpilot.svg",
       "author": "liming",

@@ -6,7 +6,7 @@ test('write tools are not registered unless allowWrite is true', async () => {
   const root = tempRoot()
   try {
     const readOnly = await loadPlugin({ root })
-    assert.equal(readOnly.tools.length, 5)
+    assert.equal(readOnly.tools.length, 8)
     assert.equal(
       readOnly.tools.some((tool) => tool.name === 'blockpilot_deploy'),
       false,
@@ -14,7 +14,7 @@ test('write tools are not registered unless allowWrite is true', async () => {
     await readOnly.fiber.dispose()
 
     const writable = await loadPlugin({ root, allowWrite: true })
-    assert.equal(writable.tools.length, 7)
+    assert.equal(writable.tools.length, 15)
     assert.ok(writable.tools.some((tool) => tool.name === 'blockpilot_deploy'))
     assert.ok(writable.tools.some((tool) => tool.name === 'blockpilot_install'))
     await writable.fiber.dispose()

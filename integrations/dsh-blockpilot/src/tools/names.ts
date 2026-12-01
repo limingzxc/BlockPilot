@@ -12,8 +12,19 @@ export const READ_TOOLS = [
   'blockpilot_verify',
   'blockpilot_logs',
   'blockpilot_update_check',
+  'blockpilot_launch',
+  'blockpilot_java',
+  'blockpilot_accounts',
 ] as const
 
-export const WRITE_TOOLS = ['blockpilot_deploy', 'blockpilot_install'] as const
+export const WRITE_TOOLS = [
+  'blockpilot_deploy',
+  'blockpilot_install',
+  'blockpilot_setup',
+  'blockpilot_assets',
+  'blockpilot_loader',
+  'blockpilot_config',
+  'blockpilot_java_install',
+] as const
 
 export const TOOL_NAMES = [...READ_TOOLS, ...WRITE_TOOLS] as const

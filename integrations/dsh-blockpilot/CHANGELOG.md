@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.2.0 (2026-12-01)
+
+按副作用重新分档（ADR-0055）：零风险档 5 → 8，写档 2 → 7。工具总数 7 → 15。
+
+**新增零风险工具（默认注册）**
+
+- `blockpilot_launch`：生成启动命令，**不启动游戏**。默认离线模式，命令可直接复制执行；
+  显式传 `account` 时解析正版身份，输出里的 `--accessToken` 替换成 `***`。
+  返回值带 `started: false`。
+- `blockpilot_java`：列本机可用 Java；给 `gameVersion` 时附上需要的大版本。
+- `blockpilot_accounts`：列已保存账号的名字与过期时间，**不含任何令牌**。
+
+**新增写工具（`allowWrite: true` 才注册）**
+
+- `blockpilot_setup`：装原版（client jar / libraries / natives）。
+- `blockpilot_assets`：下载 assets 对象。
+- `blockpilot_loader`：用 `kind` 合并 CLI 的 fabric / quilt / forge / neoforge 四个子命令。
+- `blockpilot_config`：查看或修改实例内存 / Java / JVM 参数；不传修改参数时只读。
+- `blockpilot_java_install`：从 Adoptium 下载 JRE。
+
+**不暴露**
+
+- `run`（长驻进程、占用玩家身份）与 `login`（只在 run 存在时才有意义）仍不注册。
+
+**依赖**
+
+- `blockpilot` 需要 `~0.4.0`：core 补导出了 `selectJava` / `resolveAccount` /
+  `loadStore` / `authStorePath` / `redactArgs` / `redactSecrets` /
+  `createVanillaSetup` / `createAssetsSetup` / `createLaunchPlan` /
+  `createJavaInstall` / `createJavaScan` 等，供插件复用而不是各自重写。
+
 ## 0.1.2 (2026-12-01)
 
 - 声明 `dsh.catalog`（分类 `tool`、中英摘要、能力清单），商店卡片不再从 npm

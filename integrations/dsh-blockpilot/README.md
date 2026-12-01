@@ -1,11 +1,13 @@
 # dsh-blockpilot
 
-BlockPilot 的 DeepSeek Harness（DSH）适配层：把 Minecraft 整合包的预检、崩溃诊断、实例校验、部署与补装暴露成 DSH 工具。
+BlockPilot 的 DeepSeek Harness（DSH）适配层：把 Minecraft 整合包的预检、崩溃诊断、实例校验、部署、补装与启动命令生成暴露成 DSH 工具。
 
 [![npm](https://img.shields.io/npm/v/dsh-blockpilot?logo=npm&color=cb3837)](https://www.npmjs.com/package/dsh-blockpilot)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-状态 `0.1.1`（beta）。五个只读工具默认注册；`deploy` / `install` 默认不注册，需要 `allowWrite` 且走审批。peer 覆盖 DSH `0.2.2` 与 `0.2.3` 两条线，两条线上的写工具审批与后台 job 都已实测。
+状态 `0.2.0`（beta）。八个零风险工具默认注册（不写盘、不启动游戏、不下载）；七个写工具默认不注册，需要 `allowWrite` 且走审批。peer 覆盖 DSH `0.2.2` 与 `0.2.3` 两条线，两条线上的写工具审批与后台 job 都已实测。
+
+**`run` 和 `login` 不暴露。** 启动游戏和正版登录留在 CLI 与启动器那边：插件负责「诊断 + 验证能跑」，`blockpilot_launch` 只生成命令，不替你按回车。
 
 ## 安装
 
@@ -44,14 +46,14 @@ dsh plugin --profile desktop add dsh-blockpilot
 | `instance` | `default` | 默认实例名 |
 | `china` | `false` | 镜像优先 |
 | `allowCfMirror` | `true` | CurseForge 镜像回落 |
-| `allowWrite` | `false` | 是否注册 deploy / install |
+| `allowWrite` | `false` | 是否注册全部写工具（安装、配置、Java） |
 | `writeApproval` | `always` | 写工具是否走审批 |
 | `java` | 未设置 | Forge / NeoForge installer 用 |
 | `proxy` | 未设置 | deploy / installer 代理 |
 | `concurrency` | `4` | 下载并发 |
 | `maxFindings` | `50` | 预检渲染上限 |
 | `allowedRoots` | 未设置 | 读工具的可选收紧 |
-| `background` | `true` | 有 jobs 时后台跑 deploy / install |
+| `background` | `true` | 有 jobs 时后台跑长任务 |
 
 ## 工具
 
@@ -62,28 +64,50 @@ dsh plugin --profile desktop add dsh-blockpilot
 - `blockpilot_verify`：按 `lock.json` 核对已装文件。
 - `blockpilot_logs`：列出实例日志。
 - `blockpilot_update_check`：检查模组更新，不应用。
+- `blockpilot_launch`：生成启动命令，**不会启动游戏**。默认离线，令牌不进返回值。
+- `blockpilot_java`：列出本机可用的 Java，不下载。
+- `blockpilot_accounts`：列出已保存的账号名，不含任何令牌。
 
 写工具，`allowWrite: true` 才注册：
 
 - `blockpilot_deploy`：安装整合包；`dryRun` 只返回计划，正式执行走后台 job。
 - `blockpilot_install`：补装缺失依赖；`dryRun` 只返回计划，正式执行走后台 job。
+- `blockpilot_setup`：装原版（client jar / libraries / natives）。
+- `blockpilot_assets`：下载 assets 对象，约 600 MB。
+- `blockpilot_loader`：装 fabric / quilt / forge / neoforge，`kind` 区分。
+- `blockpilot_config`：改实例内存 / Java / JVM 参数；不传修改参数时只读。
+- `blockpilot_java_install`：从 Adoptium 下 JRE 到 `<root>/java`。
 
-`run` / `login` / `accounts` 永不注册。
+`run` / `login` 永不注册。`blockpilot_launch` 只生成命令；真启动请把命令贴进终端，或直接用 CLI 的 `blockpilot run`。
+
+## 启动命令与令牌
+
+`blockpilot_launch` 默认走**离线**模式：生成的命令完整可跑，且不含任何令牌，可以直接复制到终端。
+
+显式传 `account` 时才解析正版身份，此时命令里的 `--accessToken` 会被替换成 `***`——结构看得懂，但跑不了。要真实令牌请回 CLI：
+
+```bash
+blockpilot launch <version> --raw
+```
+
+这条边界是刻意的：工具返回值会进模型上下文和聊天记录，而 CLI 的脱敏发生在终端展示层，两者不共享路径。
 
 ## 兼容矩阵
 
 | blockpilot | dsh-blockpilot | DSH |
 |---|---|---|
-| 0.3.x | 0.1.x | 0.2.x |
+| 0.4.x | 0.2.x | 0.2.x |
 
-插件依赖 `blockpilot ~0.3.0`，DSH 依赖 `>=0.2.2-rc.5 <0.3.0`。DSH 升到 0.3 时，插件开 0.2.0。
+插件依赖 `blockpilot ~0.4.0`，DSH 依赖 `>=0.2.2-rc.5 <0.3.0`。DSH 升到 0.3 时，插件开 0.3.0。
 
 ## 故障排查
 
-- **看不到 `blockpilot_deploy` / `blockpilot_install`**：正常。写工具默认不注册，先把 `allowWrite` 设为 `true`。
-- **`NEED_JAVA`**：Forge / NeoForge 需要 Java 跑 installer；在配置里给 `java`，或先跑 `blockpilot java install`。
+- **看不到写工具**：正常。写工具默认不注册，先把 `allowWrite` 设为 `true`。
+- **`NEED_JAVA`**：Forge / NeoForge 需要 Java 跑 installer；在配置里给 `java`，或先跑 `blockpilot_java_install`。
+- **`WRITE_DISABLED`**：工具注册了但配置里 `allowWrite` 不是 `true`；两者要一致。
 - **`LOCK_NOT_FOUND`**：实例还没通过 `deploy` 装过，没有 `.blockpilot/lock.json`；`verify` / `update_check` 只对 deploy 出来的实例有效。
 - **`verdict=unknown`**：有模组没能校验，不等于 ok；不要说「没问题」。
+- **`blockpilot_launch` 返回的 `missing` 非空**：文件没装齐，先 `setup` / `deploy`，别急着执行命令。
 - **deploy 直接前台跑、没有 jobId**：profile 里没有 `dsh-jobs-local` / `dsh-tool-jobs`；装上就走后台，否则自动降级。
 - **日志被拒绝**：`blockpilot_diagnose` 只收 `.log` / `.txt`，单文件 ≤ 20 MB；显式传的 `modsDir` 也必须在 `allowedRoots` 内。
 
@@ -99,7 +123,7 @@ npm run build
 npm test
 ```
 
-开发期 `package.json` 里 `blockpilot` 用 `file:../..`；发布前改回 `~0.3.0`。
+开发期 `package.json` 里 `blockpilot` 用 `file:../..`；发布前改回 `~0.4.0`。
 
 ## 许可
 
