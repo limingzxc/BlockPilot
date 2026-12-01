@@ -25,7 +25,15 @@
 
 ## 安装
 
-需要 Node 22.19+（`undici` 8 的 engines 要求）。
+一句话交给 agent：把技能地址发过去，说「按这个装 BlockPilot」。
+
+```text
+按 https://github.com/limingzxc/BlockPilot/blob/main/skills/blockpilot-install/SKILL.md 安装 BlockPilot
+```
+
+技能负责 Node 版本校验、询问数据存放位置、`npm install -g`（失败转源码构建）与 `--help` 自检。
+
+手动安装需要 Node 22.19+（`undici` 8 的 engines 要求）。
 
 ```bash
 npm install -g blockpilot
@@ -36,11 +44,9 @@ blockpilot --help   # 自检，退出码 0 即可用
 
 从源码构建见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
-### Agent 安装
+### 技能的安装位置
 
-`skills/blockpilot-install/SKILL.md` 描述安装流程，随仓库与 npm 包分发。客户端只读自己的技能目录（WorkBuddy 为 `~/.workbuddy/skills/`，Trae 为 `.trae/skills/`），这份文件要复制过去才生效。
-
-技能覆盖 Node 版本校验、询问数据存放位置、`npm install -g`（失败转源码构建）与 `--help` 自检。用户说出「安装 BlockPilot」时按它执行，步骤不必现编。
+`skills/blockpilot-install/SKILL.md` 随仓库与 npm 包分发。想让它自动触发，文件得在客户端的技能目录里：WorkBuddy 为 `~/.workbuddy/skills/`，Trae 为 `.trae/skills/`。复制一份进去，之后说「安装 BlockPilot」即生效。
 
 ## 用法
 
