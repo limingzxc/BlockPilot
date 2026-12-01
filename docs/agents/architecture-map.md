@@ -56,9 +56,10 @@ index.ts             仅入口守卫：判断是否被直接执行
 | 模组元数据格式 | `src/core/modmeta/read.ts`（候选顺序、jar-in-jar、损坏判定）+ `parsers.ts` 注册表；每种格式一个解析器：`fabric.ts`、`quilt.ts`、`mcmod.ts`、`forge-toml.ts`，共享的 JSON 宽松解析与依赖归一化在 `json.ts` / `deps.ts` |
 | 实例身份 | `src/core/instance/identity.ts`（`mmc-pack.json` 的读写、Loader↔uid 表）、`scan.ts` 的读取点、`setup/*` 的写入点 |
 | 新增 E2E | `scripts/e2e.ts` + `docs/testing/real-tests.md`（`scripts/real-tests.test.ts` 校验集合一致） |
-| 新增公共 API | `src/index.ts` + `scripts/entry-smoke.mjs` 的必需导出列表；`npm run build && npm run smoke:entry` |
+| 新增公共 API | `src/index.ts` + `scripts/entry-smoke.mjs` 的必需导出列表；`npm run build && npm run smoke:entry`。清单是手工维护的，`src/index.test.ts` 会扫 `integrations/dsh-blockpilot/src/` 的**值** import，插件用到的符号漏登记就红 |
 | 内容源装配 | `src/assembly.ts` 的 `createContentSources`：CLI 与 MCP 都从这里拿 Modrinth / CurseForge 实现；不要在命令或 MCP 里直接 new。`--china` / `--no-cf-mirror` 的解释也只在这里 |
 | DSH 适配层 | `integrations/dsh-blockpilot/`（插件入口、工具、配置、`cordis.patch.yml`）；计划与里程碑见 `docs/agents/dsh-plugin-plan.md`。core 只加公共导出，不 import `@deepseek-ai/*` |
+| 新增 / 修改 DSH 工具 | `src/tools/<name>.ts`（`defineTool` + `output.render`）、`src/tools/names.ts`（`READ_TOOLS` / `WRITE_TOOLS`，与源码字面量、README 三方由 `test/tools-readme.test.ts` 校验）、`src/index.ts` 的注册（写工具放进 `allowWrite` 分支）、`README.md` 工具节、`test/write-gate.test.ts` 的工具数、`test/cordis.test.ts` 的零风险名单、`package.json` 的 `dsh.catalog.summary`。写工具自动进审批（名单来自 `names.ts`）；长任务统一走 `adapter/write.ts` 的 `runWrite`，不要各写一遍 dry-run → 门禁 → job 的顺序 |
 
 ## 不变量
 
@@ -74,6 +75,9 @@ index.ts             仅入口守卫：判断是否被直接执行
   与异常策略仍留在 Consumer 内部——共享的是骨架，不是输出形态（ADR-0050）。
 - **DSH 依赖只在外层**：`src/` 不能 import `@deepseek-ai/*`；DSH 的 alpha 变更只影响
   `integrations/dsh-blockpilot/`。
+- **写工具名单只有一处**：`integrations/dsh-blockpilot/src/tools/names.ts` 的
+  `WRITE_TOOLS`。注册分支、审批门禁、README 都从它派生。审批门禁另写一份名单会让
+  新加的写工具**静默绕过审批**——0.2.0 加五个写工具时就差一点这样过去。
 - **CLI 依赖方向**：`render/` 只依赖 `output/` 与 core 类型；`output/` 不依赖渲染与
   消费器；`command/` 不依赖具体命令；`commands/` 不反向 import 入口与注册表；
   文件与目录之间没有循环（`src/cli/architecture.test.ts`）。

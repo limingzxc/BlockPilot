@@ -24,6 +24,29 @@ const REQUIRED = {
   listLogs: 'function',
   resolveLayout: 'function',
   Op: 'object',
+  // 下面这些是 DSH 适配层值 import 的符号。清单与消费者由
+  // `src/index.test.ts` 的「插件用到的每个符号都在这里」钉住——
+  // 只靠人记得补，就会像 0.4.0 之前那样漏掉一半。
+  assertInsideAllowedRoots: 'function',
+  authStorePath: 'function',
+  configPath: 'function',
+  createAssetsSetup: 'function',
+  createJavaInstall: 'function',
+  createJavaScan: 'function',
+  createLaunchPlan: 'function',
+  createVanillaSetup: 'function',
+  defaultRoot: 'function',
+  isBlockPilotError: 'function',
+  loadStore: 'function',
+  loaderNeedsJava: 'function',
+  readConfig: 'function',
+  redactArgs: 'function',
+  redactSecrets: 'function',
+  requiredJavaMajor: 'function',
+  resolveAccount: 'function',
+  selectJava: 'function',
+  SUPPORTED_LOADERS: 'object',
+  writeConfig: 'function',
 }
 
 let mod
