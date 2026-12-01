@@ -7,6 +7,7 @@ import {
   rmSync,
 } from 'node:fs'
 import { basename, dirname } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { Unzip, UnzipInflate } from 'fflate'
 import type { CfFileInfo } from '../curseforge.js'
 import { isForgeCdnUrl } from '../curseforge.js'
@@ -258,6 +259,24 @@ export interface OverridesResult {
 }
 
 /**
+ * 落盘专用 rename。Windows 上杀毒软件会短暂锁住刚写完的文件，
+ * 覆盖同名文件时报 EPERM/EBUSY；这类锁通常几十毫秒内释放。
+ */
+async function renameIntoPlace(from: string, to: string): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      renameSync(from, to)
+      return
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code
+      const locked = code === 'EPERM' || code === 'EBUSY' || code === 'EACCES'
+      if (!locked || attempt >= 2) throw err
+      await delay(20 * (attempt + 1))
+    }
+  }
+}
+
+/**
  * 解压 overrides。流式读 zip、逐文件写盘，不把整个 overrides 解到内存。
  *
  * 大包（实测接近 500 MB）以前是 `readFileSync` + `unzipSync` 一次性展开，
@@ -301,8 +320,10 @@ export async function extractOverrides(
     temps.add(tmp)
     const sink = createWriteStream(tmp)
 
+    // 等 'close' 而不是 'finish'：'finish' 只表示数据交给了 OS，句柄可能还开着。
+    // Windows 上拿没释放的句柄去 rename 覆盖同名文件会偶发 EPERM。
     const finished = new Promise<void>((resolve, reject) => {
-      sink.once('finish', resolve)
+      sink.once('close', resolve)
       sink.once('error', reject)
     })
 
@@ -343,7 +364,7 @@ export async function extractOverrides(
         temps.delete(tmp)
         return
       }
-      renameSync(tmp, out)
+      await renameIntoPlace(tmp, out)
       temps.delete(tmp)
       written.set(out, tier)
       count += 1
