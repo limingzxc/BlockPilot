@@ -12,6 +12,12 @@ Five canonical triage roles, label strings equal to role names (`needs-triage`, 
 
 Single-context: one `GLOSSARY.md` plus `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+### 安装技能
+
+`skills/` 存放随仓库与 npm 包分发的 agent 技能，当前只有 `blockpilot-install`（安装流程）。
+客户端只读自己的技能目录，改动后要同步一份过去；`.workbuddy/` 与 `.trae/` 整目录忽略，
+原文只维护在 `skills/`。
+
 ### 架构与改动落点
 
 改命令、事件码、Finding、加载器或实例状态之前，先看 `docs/agents/architecture-map.md`：
