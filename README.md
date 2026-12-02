@@ -2,7 +2,7 @@
 
 # BlockPilot
 
-命令行的 Minecraft 启动器内核：安装整合包、检查兼容性、启动游戏、把崩溃归因到模组。
+命令行的 Minecraft 启动器内核：装整合包、查兼容性、启动游戏、把崩溃归因到模组。
 
 [![npm](https://img.shields.io/npm/v/blockpilot?logo=npm&color=cb3837)](https://www.npmjs.com/package/blockpilot)
 [![CI](https://github.com/limingzxc/BlockPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/limingzxc/BlockPilot/actions/workflows/ci.yml)
@@ -10,101 +10,86 @@
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Status](https://img.shields.io/badge/status-alpha-orange)](#状态)
 
-[安装](#安装) · [用法](#用法) · [命令](#命令) · [程序接口](#程序接口) · [状态](#状态) · [开发](#开发)
+[安装](#安装) · [快速上手](#快速上手) · [命令](#命令) · [登录](#登录) · [接入](#接入) · [状态](#状态) · [开发](#开发)
 
 </div>
 
-没有图形界面，所有操作是一条命令。
+没有图形界面，所有操作是一条命令。定位是参考实现：定义「装、查、跑、诊」四类操作的接口与分层，不追求功能数量。
 
-定位是参考实现：定义「装、查、跑、诊」四类操作的接口与分层，不追求功能数量。
-
-- **安装**：`.mrpack` 与 CurseForge `.zip`，版本与加载器取自包内声明
-- **预检**：依赖、Java、assets、版本兼容，只说有证据的结论
-- **诊断**：把崩溃栈归因到具体模组，附证据来源
-- **集成**：`--json` 结构化输出，MCP 暴露三个只读工具
+- **装**：`.mrpack` 与 CurseForge `.zip`，版本与加载器取自包内声明
+- **查**：依赖、Java、assets、版本兼容，只说有证据的结论
+- **跑**：生成并执行启动命令，账号令牌自己管
+- **诊**：把崩溃栈归因到具体模组，附证据来源
 
 ## 安装
 
-一句话交给 agent：把技能地址发过去，说「按这个装 BlockPilot」。
+把这句话发给 AI：
 
 ```text
 按 https://github.com/limingzxc/BlockPilot/blob/main/skills/blockpilot-install/SKILL.md 安装 BlockPilot
 ```
 
-技能负责 Node 版本校验、询问数据存放位置、`npm install -g`（失败转源码构建）、`--help` 自检，并把日常操作技能 `blockpilot-modpack` 放进客户端技能目录。
+<details>
+<summary>手动安装</summary>
 
-手动安装需要 Node 22.19+（`undici` 8 的 engines 要求）。
+需要 Node 22.19+（`undici` 8 的 engines 要求）。
 
 ```bash
 npm install -g blockpilot
-blockpilot --help   # 自检，退出码 0 即可用
+blockpilot --help   # 退出码 0 即可用
 ```
 
-数据目录默认 `%APPDATA%\BlockPilot`，macOS 为 `~/Library/Application Support/BlockPilot`，Linux 为 `~/.local/share/blockpilot`。`--root` 指定一次，实例、资源与 Java 都装在这个根下。
+数据目录默认 `%APPDATA%\BlockPilot`（macOS `~/Library/Application Support/BlockPilot`，Linux `~/.local/share/blockpilot`），`--root` 指定一次，实例、资源与 Java 都装在这个根下。
 
 从源码构建见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
-### 技能的安装位置
+</details>
 
-`skills/` 下两个技能都随仓库与 npm 包分发：
+## 快速上手
 
-- `blockpilot-install`：安装流程（上面「一句话交给 agent」指向的就是它）
-- `blockpilot-modpack`：日常操作的「需求 → 命令」映射，防止 AI 自己写脚本下载 jar
+每一步都可以直接说给 AI，不用 AI 时命令跟在「等价于」后面。
 
-**每个客户端读技能的目录都不一样，且会变**，所以这里不写死路径——安装技能会先探测已知位置，探测不到就问你。已知的两例仅供参考：
+**装整合包并启动**
 
-| 客户端 | 目录 | 级别 |
-|---|---|---|
-| WorkBuddy | `~/.workbuddy-ai/skills/`（旧版 `~/.workbuddy/skills/`） | 用户级 |
-| Trae | `.trae/skills/` | 项目级 |
-
-复制的是整个目录（含 `SKILL.md`）。客户端不支持技能时不用硬塞，改在项目根目录写规则即可，见下一节。
-
-## 用法
-
-装一个整合包并启动。版本 id 取自 `deploy` 输出：
-
-```bash
-blockpilot deploy ~/Downloads/Fabulously.Optimized.mrpack --root D:/mc --instance fo
-blockpilot run fabric-loader-0.19.3-1.21.1 --root D:/mc --instance fo
+```text
+帮我安装 Fabulously Optimized 整合包
 ```
 
-`deploy` 接受本地 `.mrpack` 与 CurseForge `.zip`，也可以直接给 Modrinth 项目 slug：
+第一次会问数据目录放哪，其余它自己处理。等价于 `blockpilot deploy fabulously-optimized --root D:/mc --instance fo`，再 `blockpilot run fabric-loader-0.19.3-1.21.1 --root D:/mc --instance fo`。
 
-```bash
-blockpilot deploy fabulously-optimized --root D:/mc
+**装之前先确认能不能跑**
+
+```text
+这个包能装吗？~/Downloads/MyPack.mrpack
 ```
 
-加载器按包内声明选择，1.6.4 / 1.7.10 / 1.12.2 使用 Legacy Fabric。首次下载约 150 MB，重复执行跳过已有文件；下载中断会保留 `.part`，重跑同一条命令从断点续传（源支持 Range 时）。CurseForge 的 `.zip` 不需要 API key，清单经 MCIM 镜像解析。
+等价于 `blockpilot preflight ~/Downloads/MyPack.mrpack`。也可以查已装实例，不联网：`blockpilot preflight D:/mc/instances/fo`。
 
-安装前查兼容性。第二条命令读已装实例，不联网：
+结论分四档：`ok` 能跑；`warn` 能跑但有风险；`blocked` 跑不了；`unknown` 有模组没查到、结论不可靠。`unknown` 不等于 `ok`。有些模组会把依赖直接打进自己的 jar 里，预检看不出来，这种情况只给警告，不判 `blocked`。
 
-```bash
-blockpilot preflight ~/Downloads/MyPack.mrpack
-blockpilot preflight D:/mc/instances/fo
+**缺东西，补装**
+
+```text
+帮我把 fo 实例缺的模组补上
 ```
 
-依赖可能已被模组内置（jar-in-jar），这类只报 WARN，不判 BLOCKED。确认缺失后再生成补装计划：
+等价于 `blockpilot install ~/Downloads/MyPack.mrpack --mods-dir D:/mc/instances/fo/mods`。清单里每项标了可信度，`unverified` 是「包里没写、但可能已内置」，默认不装；确定要装就加 `--include-unverified`。
 
-```bash
-blockpilot install ~/Downloads/MyPack.mrpack --mods-dir D:/mc/instances/fo/mods
+**缺资源文件**
+
+```text
+帮我把 D:/mc 下 1.21.1 的资源文件装上
 ```
 
-每项带 `confidence`：`unverified` 表示包内未见但可能已内置，默认不装，`--include-unverified` 覆盖。
+1.19 之后必须装 assets（约 600 MB），缺了会在标题画面崩溃。等价于 `blockpilot assets 1.21.1 --root D:/mc`。
 
-1.19 及以后必须安装 assets，缺了崩在标题画面：
+**崩了**
 
-```bash
-blockpilot assets 1.21.1 --root D:/mc
+```text
+帮我看看 fo 实例为什么崩了
 ```
 
-崩溃归因：
-
-```bash
-blockpilot diag --root D:/mc
-```
-
-输出根因、异常位置与候选模组，按证据强度排序。无法归因时明确说明，不猜测模组名。历史日志用 `blockpilot logs`。
+等价于 `blockpilot diag --root D:/mc`：读最近的日志，给出崩溃原因、出错的代码位置，以及最可疑的模组（按可疑程度排序）。定位不到时会直说，不会猜模组名。想翻更早的日志用 `blockpilot logs`。
 
 ## 命令
 
@@ -135,9 +120,16 @@ blockpilot diag --root D:/mc
 | `logs` | 列出会话日志 |
 | `diag` | 崩溃归因 |
 
-完整参数与默认值见 `blockpilot --help`。常用开关：`--root`、`--china`（镜像优先，失败回退官方源）、`--proxy`、`--memory`（MB，512–65536）。
+完整参数与默认值见 `blockpilot --help`。常用开关：
 
-`deploy` 另有 `--allow-host`（放行清单里的额外下载域名）与 `--overwrite-overrides`（重跑时覆盖改过的配置，默认跳过）。
+| 开关 | 作用 |
+|---|---|
+| `--root` | 数据目录，实例、资源与 Java 都装在这个根下 |
+| `--china` | 优先用国内镜像，失败自动回退官方源 |
+| `--proxy` | 走指定代理下载 |
+| `--memory` | 启动内存，单位 MB（512–65536） |
+
+`deploy` 另有两个：`--allow-host` 允许从额外的域名下载（整合包写了不常见的主机时用），`--overwrite-overrides` 重装时覆盖你改过的配置文件（默认跳过，保留你的改动）。
 
 ## 登录
 
@@ -147,11 +139,11 @@ blockpilot diag --root D:/mc
 blockpilot login --root D:/mc
 ```
 
-终端给出一个网址和一个短码，在浏览器里输入即可。密码只提交给微软的页面，不经过启动器。之后 `run` 默认使用该账号，令牌过期自动续；只有 `refresh_token` 失效（改密码、被撤销、90 天未用）才需要重登。
+终端给出一个网址和一个短码，在浏览器里输入即可。密码只提交给微软的页面，不经过启动器。之后 `run` 默认使用该账号，凭据过期会自动续期；只有凭据失效（改过密码、被撤销、或 90 天没用过）才需要重新登录。
 
-内置 BlockPilot 自己的 Azure 应用 id（公共客户端，无密钥），不需要自行注册应用。
+BlockPilot 自带一个微软应用身份，你不用去 Azure 注册任何东西。
 
-第三方应用访问 Java 版游戏服务 API 需要 Mojang 人工审核并入白名单。审核通过前 `login` 停在最后一跳，报 `MC_APP_NOT_ALLOWLISTED` 并给出申请入口。这不是账号问题，重试无用。
+微软要求第三方启动器先通过 Mojang 审核，才能登录正版账号。审核通过之前，`login` 会在最后一步停下，报 `MC_APP_NOT_ALLOWLISTED` 并给出申请入口。这不是账号或密码的问题，重试没有用。
 
 <details>
 <summary>换用自己的 Azure 应用</summary>
@@ -165,15 +157,11 @@ blockpilot login --root D:/mc
 
 </details>
 
-## 程序接口
+## 接入
 
-`preflight --json` 与 `diag --json` 输出结构化结果。
+### MCP
 
-退出码：`0` 通过（含未验证）、`1` 参数或环境错误、`2` 判定有问题。
-
-`install` 只对安装负责：`0` 无需补装或全部成功，`2` 有文件失败。预检结论不进入退出码，需要按判定分流时读 `preflight --json`。
-
-MCP 提供三个只读工具 `preflight_modpack`、`diagnose_crash`、`list_instances`。写盘与启动不暴露：MCP 没有审批机制，装错能删、用你的账号启动一次撤不回来。需要写操作的 AI 宿主用 DSH 插件，那里有 `allowWrite` 与逐次审批。
+三个只读工具：`preflight_modpack`、`diagnose_crash`、`list_instances`。写盘与启动不暴露：MCP 没有审批机制，这两类操作又无法撤销。
 
 ```json
 {
@@ -187,54 +175,36 @@ MCP 提供三个只读工具 `preflight_modpack`、`diagnose_crash`、`list_inst
 }
 ```
 
-`diagnose_crash` 只读 `.log` / `.txt`，单份上限 20 MB。`BLOCKPILOT_ALLOWED_ROOTS` 把可读目录限定在指定根下（多个用系统路径分隔符），不设则只保留扩展名与大小边界。源码方式把路径换成仓库里的 `dist/mcp/server.js`。
+`diagnose_crash` 只能读 `.log` 与 `.txt`，单个文件不超过 20 MB。设了 `BLOCKPILOT_ALLOWED_ROOTS` 之后只能读该目录下的文件（多个目录用系统路径分隔符隔开）；不设则只限制扩展名和大小。源码方式把路径换成仓库里的 `dist/mcp/server.js`。
 
-也可以作为库使用，导出的接口覆盖 Operation、事件、布局、错误与内容源契约：
+### DSH 插件（可选）
+
+`integrations/dsh-blockpilot` 是给 DeepSeek Harness（DSH）用的插件，把预检、诊断、部署、新建实例这些能力做成 DSH 工具：10 个只读，9 个会写盘。
+
+只有需要工具级审批、后台任务，或客户端跑不了命令行时才用它；普通 CLI 和 MCP 用不上。
+
+```bash
+dsh plugin add dsh-blockpilot                                           # 从 npm 安装
+dsh plugin --profile blockpilot-dev add ./integrations/dsh-blockpilot   # 本地开发
+```
+
+会写盘的工具默认不开启，要在配置里开 `allowWrite` 并逐次审批；`run`、`login`、`delete` 永远不开放。工具清单见 [integrations/dsh-blockpilot/README.md](integrations/dsh-blockpilot/README.md)。
+
+### 作为库
 
 ```ts
 import { createPreflight, Op, resolveLayout } from 'blockpilot'
 ```
 
-## 让 AI 直接用它
+导出的是核心能力：预检、诊断、布局解析、错误类型与内容源接口。
 
-MCP 只有三个只读工具，装包、启停、新建这些写操作要走 CLI。但 AI 默认行为是「自己能写就自己写」——它会去写一段 node 脚本下载 jar、拼 java 命令，而不是调用 `blockpilot`。自研版本漏掉哈希校验、镜像回退、重定向白名单，最后崩在几百行日志之后。
+## 程序接口
 
-约束要放在**AI 真正工作的地方**，也就是你那个整合包项目的根目录。把下面这段贴进 `AGENTS.md`（CodeBuddy / Codex / Trae / Cline 读它）、`CLAUDE.md`（Claude Code）、或 `.cursor/rules`：
+`preflight --json` 与 `diag --json` 输出结构化结果。
 
-```md
-## Minecraft 操作
+退出码：`0` 通过（包括没能验证的模组）、`1` 参数或环境错误、`2` 判定有问题。
 
-装整合包、装加载器、下载 jar/assets、解析 mrpack、拼启动命令、查崩溃、核对已装文件，
-一律调用 `blockpilot` CLI，不要写脚本重新实现。
-
-- 装包：`blockpilot deploy <包或slug> --root <root> --instance <名字>`
-- 新建实例：`blockpilot create <mc> --loader <fabric|forge|quilt|neoforge> --instance <名字> --root <root>`
-- 看实例：`blockpilot instances --root <root> --json`
-- 能不能跑：`blockpilot preflight <包或实例目录>`
-- 崩了：`blockpilot diag <日志> --json`
-- 启停模组：`blockpilot mods disable <文件名> --instance <名字> --root <root>`
-
-不确定用哪条先跑 `blockpilot --help`。命令都支持 `--json`，解析 JSON 不要抓屏。
-```
-
-支持技能的客户端（WorkBuddy、Trae 等）可以用更省事的方式：把 `skills/blockpilot-modpack/` 复制进客户端技能目录，之后提到「整合包」「崩溃日志」会自动命中，不需要每次贴规则。目录因客户端而异，见上一节。
-
-三条经验，来自实际踩坑：
-
-- **`blockpilot` 必须在 PATH 里**。AI 跑一次 `blockpilot --help` 失败，就会转头自己写脚本——这是最常见的诱因。
-- **规则写在项目里，不写在全局**。全局规则容易被更具体的项目指令覆盖，而且换个项目就失效。
-- **规则里给的是「需求 → 命令」映射，不是「请使用 blockpilot」**。模型按映射走，比按意愿走可靠得多。
-
-## DSH 插件（可选）
-
-`integrations/dsh-blockpilot` 是 DeepSeek Harness 的可选适配层，把预检、崩溃诊断、实例校验、日志、更新检查、实例列表、模组列表、部署、补装与新建实例暴露成 DSH 工具。需要工具级审批、后台任务，或宿主没有 shell 时才用；普通 CLI 与 MCP 不需要它。
-
-```bash
-dsh plugin --profile blockpilot-dev add ./integrations/dsh-blockpilot   # 本地开发
-dsh plugin add dsh-blockpilot                                           # 从 npm 安装
-```
-
-写工具（`deploy` / `install` / `create` / `mod_toggle` 等）默认不注册，需要 `allowWrite: true` 并走 DSH 审批；`run` / `login` / `delete` 永不注册。配置与工具清单见 [integrations/dsh-blockpilot/README.md](integrations/dsh-blockpilot/README.md)，里程碑见 [docs/agents/dsh-plugin-plan.md](docs/agents/dsh-plugin-plan.md)。
+`install` 的退出码只反映安装结果：`0` 不用装或全部成功，`2` 有文件失败。预检的结论不计入退出码，想按结论分支就读 `preflight --json`。
 
 ## 状态
 
@@ -254,7 +224,7 @@ npm run e2e   # 实测，默认 T0 + T1
 | 目录 | 内容 |
 |---|---|
 | `src/` | CLI 与核心：deploy、preflight、install、run、diag |
-| `skills/` | Agent 安装技能 |
+| `skills/` | Agent 技能：安装流程、日常操作映射 |
 | `integrations/` | DSH 插件适配层 |
 | `docs/adr/` | 架构决策记录，一条决策一个文件 |
 | `docs/testing/` | 真实整合包与崩溃日志的实测报告 |

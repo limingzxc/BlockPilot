@@ -44,6 +44,7 @@ index.ts             仅入口守卫：判断是否被直接执行
 | 新增事件码 | `src/core/events/<域>.ts` 的载荷接口（按 auth/assets/deploy/launch… 分域），再到 `src/core/events/payloads.ts` 合并；`LogCode` 由 key 自动派生，消费者按 `ev.code` 收窄。新增码后 typecheck 会指出所有需要处理的 switch |
 | 新增 Consumer / 改消费循环 | 循环骨架只写在 `src/core/events/consume.ts` 的 `consumeEvents`；新 Consumer 提供 `EventSink` 回调，不要再写 `for await (const ev of …)`。渲染与退出码留在 Consumer 内部（`src/cli/consume/index.ts` 是 CLI 的参考实现）。见 ADR-0050 |
 | 新增 Consumer（含预留的 GUI） | 落点是 `src/<name>/`，参照 `src/mcp/`；只认 `src/index.ts` 的公共导出，不 import `src/core/**` 深路径；需要新符号时先加到公共导出，再同步 `scripts/entry-smoke.mjs` 的 `REQUIRED`。GUI 的预留只是这三条约束，不建目录。见 ADR-0055 |
+| 增删 MCP 工具 / 改工具描述 | `src/mcp/server.ts` 的 `tools` 与 handler、`README.md` 的「接入 · MCP」段、`scripts/e2e.ts` 的 E2E-013——它断言工具清单**完全相等**。改完跑 `npm run e2e -- --tier 0`：`npm run check` 只含 lint / typecheck / 单测，不含 e2e，漏跑会让四个 CI job 一起红 |
 | 新增 Finding | `src/core/preflight/types.ts` 的 `FINDING_CODES`、`docs/finding-codes.md`（`codes.test.ts` 双向校验）、产生它的 checker |
 | 新增加载器 | `src/core/sources/<loader>.ts`、`src/core/setup/<loader>.ts`（adapter，返回 `LoaderInstallResult`）、`src/core/setup/loader-types.ts`（共享类型）、`src/core/setup/loader.ts` 的 `LOADERS` 表、profile 型加载器复用 `src/core/setup/profile.ts`、CLI 命令、`src/index.ts` 公共导出 |
 | 整合包读取（mrpack / CurseForge） | `src/core/pack/`：`index.ts` 的 `readPackFile`、`mrpack.ts`、`curseforge.ts`、`overrides.ts`；下载任务构建与 overrides 解压仍在 `src/core/setup/pack.ts`。preflight 与 deploy 都走 `readPackFile`，不要各自判格式 |

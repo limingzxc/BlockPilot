@@ -76,26 +76,7 @@ blockpilot --help
 
 ## 5. 让日常操作技能生效
 
-npm 包里带两个技能：`blockpilot-install`（本文）与 `blockpilot-modpack`（日常操作的「需求 → 命令」映射）。后者是「AI 不要自己写脚本下载 jar」的主要防线，装完顺手放进去。
-
-「装技能」这一步各客户端不一样：目录名、用户级还是项目级、要不要重启，都没有统一标准。**不要凭记忆写死路径**，按下面顺序确定：
-
-1. 先探测已知位置，存在就直接用（零成本）：
-
-   ```bash
-   ls -d ~/.workbuddy-ai/skills ~/.workbuddy/skills .trae/skills 2>/dev/null
-   ```
-
-2. 一个都不存在，就问用户：用的哪个客户端、技能目录在哪。用户不知道时，让他看客户端设置里的「技能 / Skills / 插件 / 规则」入口，那里通常会显示目录。
-3. 客户端不支持技能，就不要硬塞：改为在用户项目根目录写规则片段（README「让 AI 直接用它」有可粘贴的版本）。
-
-复制的是**整个目录**（含 `SKILL.md`），不是单个文件：
-
-```bash
-cp -r "$(npm root -g)/blockpilot/skills/blockpilot-modpack" <用户确认的技能目录>/
-```
-
-复制完告诉用户技能名：之后说「装个整合包」「看看为什么崩了」会自动命中。
+npm 包里带两个技能：本文（安装）与 `blockpilot-modpack`（日常操作的「需求 → 命令」映射）。把 `$(npm root -g)/blockpilot/skills/blockpilot-modpack` 整个目录装进客户端技能目录；客户端不支持技能就跳过，改为在用户项目根目录写规则。
 
 ## 6. 输出 MCP 配置（仅在用户需要时）
 

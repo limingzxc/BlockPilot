@@ -88,7 +88,7 @@ registry 上有个废弃的同名包，装出来会打印 `This is not the tsc c
 | `npm run smoke:entry` | 构建后按包名 import，校验 `exports` 与公共 API |
 | `npm run smoke:bin` | 通过符号链接跑 CLI 入口；本机 Windows 无符号链接权限时会打印 `SKIP`，由 Ubuntu CI 覆盖 |
 | `npm run smoke:auth` | 认证请求形状探针（真实端点 + 无效令牌，需要网络） |
-| `npm run check` | lint + typecheck + test，提交前一条命令 |
+| `npm run check` | lint + typecheck + test，提交前一条命令。**不含 e2e**：改 MCP 工具面、命令契约这类外部形状时，另跑 `npm run e2e -- --tier 0`（约 15 s） |
 
 迭代时只跑改到的文件（`npx tsx --test src/core/xxx.test.ts`），提交前跑全量。
 Biome 的格式与 import 排序问题 `typecheck` 不会报，手工改完先 `npm run lint:fix` 能省掉一轮 `check`。
