@@ -661,8 +661,8 @@ const CASES: readonly CaseDef[] = [
     async run(_ctx) {
       await withMcp(async (call, tools) => {
         assert(
-          tools.join(',') === 'diagnose_crash,preflight_modpack',
-          `工具清单期望 [diagnose_crash, preflight_modpack]，实际 [${tools.join(', ')}]`,
+          tools.join(',') === 'diagnose_crash,list_instances,preflight_modpack',
+          `工具清单期望 [diagnose_crash, list_instances, preflight_modpack]，实际 [${tools.join(', ')}]`,
         )
         const res = await call('diagnose_crash', { logPath: FO_CRASH_LOG })
         assert(res.isError !== true, 'diagnose_crash 不应 isError')
