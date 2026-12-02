@@ -2,7 +2,7 @@
 
 ## 0.2.0 (2026-12-01)
 
-按副作用重新分档（ADR-0055）：零风险档 5 → 8，写档 2 → 7。工具总数 7 → 15。
+按副作用重新分档（ADR-0055）：零风险档 5 → 10，写档 2 → 9。工具总数 7 → 19。
 
 **新增零风险工具（默认注册）**
 
@@ -11,6 +11,8 @@
   返回值带 `started: false`。
 - `blockpilot_java`：列本机可用 Java；给 `gameVersion` 时附上需要的大版本。
 - `blockpilot_accounts`：列已保存账号的名字与过期时间，**不含任何令牌**。
+- `blockpilot_instances`：列根目录下的全部实例：版本、加载器、模组数、清单状态。
+- `blockpilot_mods`：列实例 `mods/` 里的模组，分启用与已禁用两组。
 
 **新增写工具（`allowWrite: true` 才注册）**
 
@@ -19,17 +21,22 @@
 - `blockpilot_loader`：用 `kind` 合并 CLI 的 fabric / quilt / forge / neoforge 四个子命令。
 - `blockpilot_config`：查看或修改实例内存 / Java / JVM 参数；不传修改参数时只读。
 - `blockpilot_java_install`：从 Adoptium 下载 JRE。
+- `blockpilot_create`：新建实例（原版 + 加载器）；`dryRun` 只返回计划。
+- `blockpilot_mod_toggle`：启用 / 禁用模组，只改名加 `.disabled`，可回滚。
 
 **不暴露**
 
 - `run`（长驻进程、占用玩家身份）与 `login`（只在 run 存在时才有意义）仍不注册。
+- `delete`（删实例目录不可回滚）按禁区清单不注册，CLI 里也要 `--yes`。
 
 **依赖**
 
 - `blockpilot` 需要 `~0.4.0`：core 补导出了 `selectJava` / `resolveAccount` /
   `loadStore` / `authStorePath` / `redactArgs` / `redactSecrets` /
   `createVanillaSetup` / `createAssetsSetup` / `createLaunchPlan` /
-  `createJavaInstall` / `createJavaScan` 等，供插件复用而不是各自重写。
+  `createJavaInstall` / `createJavaScan` 等，供插件复用而不是各自重写；
+  实例管理与启停另加了 `listInstances` / `instancesDir` / `scanModsDir` /
+  `setModsEnabled` / `createInstance` / `assertInstanceFree`。
 
 ## 0.1.2 (2026-12-01)
 
