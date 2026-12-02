@@ -11,7 +11,9 @@ import { ERROR_CODES } from 'blockpilot'
  */
 const ADAPTER_CODES = new Set([
   'AUTH_ACCOUNT_NOT_FOUND',
+  'BAD_ARGS',
   'BAD_JAVA_MAJOR',
+  'BAD_LOADER',
   'BAD_MEMORY',
   'BAD_TARGET',
   'NO_RESULT',

@@ -63,7 +63,7 @@ blockpilot run fabric-loader-0.19.3-1.21.1 --root D:/mc --instance fo
 blockpilot deploy fabulously-optimized --root D:/mc
 ```
 
-加载器按包内声明选择，1.6.4 / 1.7.10 / 1.12.2 使用 Legacy Fabric。首次下载约 150 MB，重复执行跳过已有文件。CurseForge 的 `.zip` 不需要 API key，清单经 MCIM 镜像解析。
+加载器按包内声明选择，1.6.4 / 1.7.10 / 1.12.2 使用 Legacy Fabric。首次下载约 150 MB，重复执行跳过已有文件；下载中断会保留 `.part`，重跑同一条命令从断点续传（源支持 Range 时）。CurseForge 的 `.zip` 不需要 API key，清单经 MCIM 镜像解析。
 
 安装前查兼容性。第二条命令读已装实例，不联网：
 
@@ -99,9 +99,14 @@ blockpilot diag --root D:/mc
 | 命令 | 用途 |
 |---|---|
 | `deploy <包\|slug>` | 安装整合包：本地 `.mrpack` / CF zip，或 Modrinth 项目 slug |
+| `create <mc>` | 新建实例：装原版 + 加载器（`--loader`，缺省原版） |
+| `instances` | 列出实例：版本、加载器、模组数、上次部署是否完整 |
 | `verify` | 按 `.blockpilot/lock.json` 核对已装文件：缺失与哈希不符 |
 | `update` | 按 lock 检查/应用模组更新；`--loader` 升级加载器 |
 | `config` | 查看/修改实例默认内存、Java、JVM 参数 |
+| `mods` | 列出模组；`mods enable` / `mods disable <name...>` 启停 |
+| `delete <实例>` | 删除实例目录；必须 `--yes`，不进 MCP / DSH |
+| `clone <from> <to>` | 复制一个实例；跳过 saves / logs / crash-reports / natives |
 | `run <版本 id>` | 启动游戏 |
 | `launch <版本 id>` | 只打印启动命令 |
 | `preflight <包或目录>` | 检查能否运行 |
@@ -156,7 +161,7 @@ blockpilot login --root D:/mc
 
 `install` 只对安装负责：`0` 无需补装或全部成功，`2` 有文件失败。预检结论不进入退出码，需要按判定分流时读 `preflight --json`。
 
-MCP 提供两个只读工具 `preflight_modpack`、`diagnose_crash`。下载与启动不暴露，因为写盘和账号启动不可回滚。
+MCP 提供三个只读工具 `preflight_modpack`、`diagnose_crash`、`list_instances`。写盘与启动不暴露：MCP 没有审批机制，装错能删、用你的账号启动一次撤不回来。需要写操作的 AI 宿主用 DSH 插件，那里有 `allowWrite` 与逐次审批。
 
 ```json
 {
@@ -180,14 +185,14 @@ import { createPreflight, Op, resolveLayout } from 'blockpilot'
 
 ## DSH 插件（可选）
 
-`integrations/dsh-blockpilot` 是 DeepSeek Harness 的可选适配层，把预检、崩溃诊断、实例校验、日志、更新检查、部署与补装暴露成 DSH 工具。需要工具级审批、后台任务，或宿主没有 shell 时才用；普通 CLI 与 MCP 不需要它。
+`integrations/dsh-blockpilot` 是 DeepSeek Harness 的可选适配层，把预检、崩溃诊断、实例校验、日志、更新检查、实例列表、模组列表、部署、补装与新建实例暴露成 DSH 工具。需要工具级审批、后台任务，或宿主没有 shell 时才用；普通 CLI 与 MCP 不需要它。
 
 ```bash
 dsh plugin --profile blockpilot-dev add ./integrations/dsh-blockpilot   # 本地开发
 dsh plugin add dsh-blockpilot                                           # 从 npm 安装
 ```
 
-写工具（`deploy` / `install`）默认不注册，需要 `allowWrite: true` 并走 DSH 审批；`run` / `login` / `accounts` 永不注册。配置与工具清单见 [integrations/dsh-blockpilot/README.md](integrations/dsh-blockpilot/README.md)，里程碑见 [docs/agents/dsh-plugin-plan.md](docs/agents/dsh-plugin-plan.md)。
+写工具（`deploy` / `install` / `create` / `mod_toggle` 等）默认不注册，需要 `allowWrite: true` 并走 DSH 审批；`run` / `login` / `delete` 永不注册。配置与工具清单见 [integrations/dsh-blockpilot/README.md](integrations/dsh-blockpilot/README.md)，里程碑见 [docs/agents/dsh-plugin-plan.md](docs/agents/dsh-plugin-plan.md)。
 
 ## 状态
 

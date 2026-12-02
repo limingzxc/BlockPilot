@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { cleanup, loadPlugin, makeInstance, tempRoot } from './helpers.js'
 
-test('plugin loads in a real Cordis context and registers the eight zero-risk tools', async () => {
+test('plugin loads in a real Cordis context and registers the ten zero-risk tools', async () => {
   const root = tempRoot()
   try {
     makeInstance(root)
@@ -14,9 +14,11 @@ test('plugin loads in a real Cordis context and registers the eight zero-risk to
       [
         'blockpilot_accounts',
         'blockpilot_diagnose',
+        'blockpilot_instances',
         'blockpilot_java',
         'blockpilot_launch',
         'blockpilot_logs',
+        'blockpilot_mods',
         'blockpilot_preflight',
         'blockpilot_update_check',
         'blockpilot_verify',

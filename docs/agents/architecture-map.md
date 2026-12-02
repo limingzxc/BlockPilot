@@ -43,15 +43,22 @@ index.ts             仅入口守卫：判断是否被直接执行
 | 新增 CLI 渲染/共享辅助 | 多命令共用的渲染放 `src/cli/render/`（下载类事件走 `render/download.ts`，不要各写进度与 ↓/=/✗）；参数解析放 `src/cli/shared/args.ts`，Java/账号用例放 `src/cli/use-cases/`；输出统一走 `src/cli/output/`（ansi/stream/progress），Operation 消费走 `src/cli/consume/`；不要反向 import `src/cli/index.ts` / `src/cli/registry.ts`（`src/cli/architecture.test.ts`） |
 | 新增事件码 | `src/core/events/<域>.ts` 的载荷接口（按 auth/assets/deploy/launch… 分域），再到 `src/core/events/payloads.ts` 合并；`LogCode` 由 key 自动派生，消费者按 `ev.code` 收窄。新增码后 typecheck 会指出所有需要处理的 switch |
 | 新增 Consumer / 改消费循环 | 循环骨架只写在 `src/core/events/consume.ts` 的 `consumeEvents`；新 Consumer 提供 `EventSink` 回调，不要再写 `for await (const ev of …)`。渲染与退出码留在 Consumer 内部（`src/cli/consume/index.ts` 是 CLI 的参考实现）。见 ADR-0050 |
+| 新增 Consumer（含预留的 GUI） | 落点是 `src/<name>/`，参照 `src/mcp/`；只认 `src/index.ts` 的公共导出，不 import `src/core/**` 深路径；需要新符号时先加到公共导出，再同步 `scripts/entry-smoke.mjs` 的 `REQUIRED`。GUI 的预留只是这三条约束，不建目录。见 ADR-0055 |
 | 新增 Finding | `src/core/preflight/types.ts` 的 `FINDING_CODES`、`docs/finding-codes.md`（`codes.test.ts` 双向校验）、产生它的 checker |
 | 新增加载器 | `src/core/sources/<loader>.ts`、`src/core/setup/<loader>.ts`（adapter，返回 `LoaderInstallResult`）、`src/core/setup/loader-types.ts`（共享类型）、`src/core/setup/loader.ts` 的 `LOADERS` 表、profile 型加载器复用 `src/core/setup/profile.ts`、CLI 命令、`src/index.ts` 公共导出 |
 | 整合包读取（mrpack / CurseForge） | `src/core/pack/`：`index.ts` 的 `readPackFile`、`mrpack.ts`、`curseforge.ts`、`overrides.ts`；下载任务构建与 overrides 解压仍在 `src/core/setup/pack.ts`。preflight 与 deploy 都走 `readPackFile`，不要各自判格式 |
 | 修改 deploy 步骤 / 部署后自检 | `src/core/deploy/index.ts` 只排顺序；本地包 / Modrinth slug 的获取放 `pack-source.ts`，整合包→下载任务放 `source-tasks.ts`，自检与 lock 放 `post-check.ts`，步骤事件转发用 `src/core/operations/forward.ts`；参数/结果形状改 `types.ts` |
 | 实例状态 / lock | `src/core/instance/lock.ts`（schema、读写、verify）、`update.ts`、`loader-update.ts`；schema 变更先改 ADR-0041 |
+| 实例列表 | `src/core/instance/list.ts`（扫 `<root>/instances/`、读 identity、数 jar）；`src/cli/commands/instances.ts` 只做渲染。不要复用 `scanInstanceDir`——它要解 jar 读元数据，635ms/46 模组，列表不需要 |
+| 模组启停 | `src/core/instance/mods.ts` 是「什么算已禁用」的唯一入口；`verify` / `preflight` / `diag` / `update` 四处都从它取，不许各自 `endsWith('.disabled')`。见 ADR-0041 修订 |
+| 删除实例 | `src/core/instance/delete.ts`（两道路径守卫 + 删前量体积）；`src/cli/commands/delete.ts` 必须 `--yes`；**不进 MCP / DSH**（ADR-0055 禁区清单） |
+| 新建实例 | `src/core/create/index.ts`（L4，与 deploy 同级）：只做「原版 + 加载器」，不碰整合包；step 复用 `createVanillaSetup` / `createLoaderInstall`，不要另写一份编排。`clone` 同理走 `core/instance/clone.ts`（复制，不按 lock 重装） |
+| 加载器身份 | `createLoaderInstall` 成功后在出口写 `mmc-pack.json`（`instance/identity.ts`）。Forge / NeoForge 曾因只走 installer 而从不写身份，实例被读成原版 |
 | 实例配置 | `src/core/instance/config.ts`、`src/cli/commands/config.ts`、`run`/`launch`/`deploy` 的读取点 |
 | 诊断输入 | `src/core/diagnostics/index.ts`；格式解析放 `crash.ts` / `hs-err.ts` / `crash-report.ts`，证据发现放 `artifacts.ts` |
 | 诊断输入边界 | `src/core/diagnostics/input.ts`（扩展名 / 20 MB / allowedRoots / realpath）；MCP 与 DSH 只做接线与错误翻译，不要各写一份。见 ADR-0053 |
 | 下载请求边界 | `src/core/download/downloader.ts` 的 `assertSafeDownloadUrl` + `resolveRedirectTarget`；重定向必须逐跳校验，不要改回 `redirect: 'follow'`。见 ADR-0052 |
+| 下载续传 | `downloader.ts` 的 `acquirePart`（`.part.lock` 仲裁）+ `fetchToFile` 的 `resumeFrom`。片段固定 `.part`、失败保留、坏字节删掉；哈希必须覆盖整份文件。见 ADR-0056 |
 | 预检规则 | `src/core/preflight/`：`check.ts`（Java/内存）、`local.ts`（本地依赖/重复/加载器/breaks）、`assets.ts`、`closure-findings.ts`（依赖闭包 → Finding）、`report.ts`（checker 集合、stats 与 verdict 只在这） |
 | 模组元数据格式 | `src/core/modmeta/read.ts`（候选顺序、jar-in-jar、损坏判定）+ `parsers.ts` 注册表；每种格式一个解析器：`fabric.ts`、`quilt.ts`、`mcmod.ts`、`forge-toml.ts`，共享的 JSON 宽松解析与依赖归一化在 `json.ts` / `deps.ts` |
 | 实例身份 | `src/core/instance/identity.ts`（`mmc-pack.json` 的读写、Loader↔uid 表）、`scan.ts` 的读取点、`setup/*` 的写入点 |

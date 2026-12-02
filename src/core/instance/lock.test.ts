@@ -94,6 +94,27 @@ test('缺文件与哈希不符分别归类', async () => {
   })
 })
 
+test('禁用的模组不是缺失：改名成 .disabled 后 verify 仍然通过', async () => {
+  await withTemp(async (dir) => {
+    mkdirSync(join(dir, 'mods'), { recursive: true })
+    writeFileSync(join(dir, 'mods', 'a.jar.disabled'), 'hello')
+    writeFileSync(join(dir, 'mods', 'b.jar'), 'world')
+    writeLock(
+      dir,
+      lock([
+        { path: 'mods/a.jar', sha1: sha1('hello'), size: 5 },
+        { path: 'mods/b.jar', sha1: sha1('world'), size: 5 },
+      ]),
+    )
+
+    const r = await collect(createVerify({ gameDir: dir }))
+    assert.deepEqual(r.issues, [])
+    assert.equal(r.disabled, 1)
+    assert.equal(r.ok, 1)
+    assert.equal(r.okAll, true)
+  })
+})
+
 test('上次部署未完成：文件都在也不算 ok', async () => {
   await withTemp(async (dir) => {
     mkdirSync(join(dir, 'mods'), { recursive: true })

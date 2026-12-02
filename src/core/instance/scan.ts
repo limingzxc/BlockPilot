@@ -1,9 +1,10 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Instance, LoaderRef, ModRef } from '../instance.js'
 import { isCorruptZip, readModMetadata } from '../modmeta/read.js'
 import type { ModMetadata } from '../modmeta/types.js'
 import { readInstanceIdentity } from './identity.js'
+import { findModsDir } from './mods.js'
 
 export interface ScannedMod {
   readonly fileName: string
@@ -28,14 +29,6 @@ export interface ScanOptions {
    */
   readonly fallbackGameVersion?: string
   readonly fallbackLoader?: LoaderRef
-}
-
-/** 支持 MultiMC / Prism 实例目录、裸 .minecraft、以及任何带 mods/ 的目录。 */
-function findModsDir(dir: string): string | null {
-  for (const candidate of [join(dir, 'mods'), join(dir, '.minecraft', 'mods')]) {
-    if (existsSync(candidate) && statSync(candidate).isDirectory()) return candidate
-  }
-  return null
 }
 
 /** 1.12.2 及更早的 Forge 用 mcmod.info，1.13+ 用 mods.toml。 */

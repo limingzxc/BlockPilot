@@ -24,4 +24,16 @@ export interface InstancePayloads {
     readonly mods: number
     readonly overridesMods: number
   }
+  'instance.cloning': {
+    readonly from: string
+    readonly to: string
+    readonly files: number
+    readonly bytes: number
+  }
+  'instance.cloned': {
+    readonly dir: string
+    readonly files: number
+    readonly bytes: number
+    readonly skipped: readonly string[]
+  }
 }

@@ -7,9 +7,20 @@
 
 import type { Operation } from '../../core/events/operation.js'
 import type { LoaderKind } from '../../core/instance.js'
-import { createLoaderInstall } from '../../core/setup/loader.js'
+import { createLoaderInstall, SUPPORTED_LOADERS } from '../../core/setup/loader.js'
 import type { LoaderInstallResult } from '../../core/setup/loader-types.js'
 import type { CommandContext } from '../command/context.js'
+
+/**
+ * `--loader` 的值 → LoaderKind。名单由分派表派生，新增加载器不用改这里。
+ *
+ * 不传视为 `vanilla`（装原版）；传了不认识的值返回 undefined，由命令报错。
+ */
+export function loaderKindOf(value: string | undefined): LoaderKind | undefined {
+  if (value === undefined) return 'vanilla'
+  if (value === 'vanilla') return 'vanilla'
+  return SUPPORTED_LOADERS.has(value as LoaderKind) ? (value as LoaderKind) : undefined
+}
 
 export interface LoaderInstallRequest {
   readonly kind: LoaderKind

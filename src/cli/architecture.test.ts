@@ -100,9 +100,10 @@ const USE_CASE_STREAM_WRITES: Readonly<Record<string, number>> = {}
 const USE_CASE_FANOUT: Readonly<Record<string, number>> = {
   'auth.ts': 4,
   'deploy.ts': 12,
-  'instance.ts': 2,
+  'instance.ts': 8,
   'java.ts': 2,
   'loader.ts': 5,
+  'mods.ts': 2,
 }
 
 function isTypeOnly(clause: string): boolean {

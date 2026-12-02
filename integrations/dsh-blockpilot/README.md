@@ -5,7 +5,7 @@ BlockPilot 的 DeepSeek Harness（DSH）适配层：把 Minecraft 整合包的�
 [![npm](https://img.shields.io/npm/v/dsh-blockpilot?logo=npm&color=cb3837)](https://www.npmjs.com/package/dsh-blockpilot)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-状态 `0.2.0`（beta）。八个零风险工具默认注册（不写盘、不启动游戏、不下载）；七个写工具默认不注册，需要 `allowWrite` 且走审批。peer 覆盖 DSH `0.2.2` 与 `0.2.3` 两条线，两条线上的写工具审批与后台 job 都已实测。
+状态 `0.2.0`（beta）。十个零风险工具默认注册（不写盘、不启动游戏、不下载）；九个写工具默认不注册，需要 `allowWrite` 且走审批。peer 覆盖 DSH `0.2.2` 与 `0.2.3` 两条线，两条线上的写工具审批与后台 job 都已实测。
 
 **`run` 和 `login` 不暴露。** 启动游戏和正版登录留在 CLI 与启动器那边：插件负责「诊断 + 验证能跑」，`blockpilot_launch` 只生成命令，不替你按回车。
 
@@ -67,6 +67,8 @@ dsh plugin --profile desktop add dsh-blockpilot
 - `blockpilot_launch`：生成启动命令，**不会启动游戏**。默认离线，令牌不进返回值。
 - `blockpilot_java`：列出本机可用的 Java，不下载。
 - `blockpilot_accounts`：列出已保存的账号名，不含任何令牌。
+- `blockpilot_instances`：列出根目录下的全部实例：版本、加载器、模组数、清单状态。
+- `blockpilot_mods`：列出实例 `mods/` 里的模组，分启用与已禁用两组。
 
 写工具，`allowWrite: true` 才注册：
 
@@ -77,8 +79,10 @@ dsh plugin --profile desktop add dsh-blockpilot
 - `blockpilot_loader`：装 fabric / quilt / forge / neoforge，`kind` 区分。
 - `blockpilot_config`：改实例内存 / Java / JVM 参数；不传修改参数时只读。
 - `blockpilot_java_install`：从 Adoptium 下 JRE 到 `<root>/java`。
+- `blockpilot_create`：新建实例（原版 + 加载器）；`dryRun` 只返回计划。
+- `blockpilot_mod_toggle`：启用 / 禁用模组，只改名加 `.disabled`，可回滚。
 
-`run` / `login` 永不注册。`blockpilot_launch` 只生成命令；真启动请把命令贴进终端，或直接用 CLI 的 `blockpilot run`。
+`run` / `login` / `delete` 永不注册。`blockpilot_launch` 只生成命令；真启动请把命令贴进终端，或直接用 CLI 的 `blockpilot run`。
 
 ## 启动命令与令牌
 

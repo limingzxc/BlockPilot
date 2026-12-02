@@ -7,6 +7,26 @@ import type { CommandContext } from '../command/context.js'
 import { UsageError } from './errors.js'
 
 /**
+ * 全部位置参数，按出现顺序。
+ *
+ * 规则与 `positional` 相同：`--flag value` 里的值不算位置参数，开关只跳自己。
+ * `mods enable a.jar b.jar` 这种一次多个名字的写法靠它。
+ */
+export function positionals(ctx: CommandContext): string[] {
+  const out: string[] = []
+  for (let i = 0; i < ctx.argv.length; i += 1) {
+    const arg = ctx.argv[i]
+    if (arg === undefined) continue
+    if (!arg.startsWith('--')) {
+      out.push(arg)
+      continue
+    }
+    if (ctx.flags[arg]?.takesValue === true) i += 1
+  }
+  return out
+}
+
+/**
  * 第一个位置参数。
  *
  * 不能只看 `argv[0]`：`deploy --root D:/mc pack.mrpack` 是合法写法，
@@ -14,13 +34,7 @@ import { UsageError } from './errors.js'
  * 不取值的开关只跳自己。
  */
 export function positional(ctx: CommandContext): string | undefined {
-  for (let i = 0; i < ctx.argv.length; i += 1) {
-    const arg = ctx.argv[i]
-    if (arg === undefined) continue
-    if (!arg.startsWith('--')) return arg
-    if (ctx.flags[arg]?.takesValue === true) i += 1
-  }
-  return undefined
+  return positionals(ctx)[0]
 }
 
 /**

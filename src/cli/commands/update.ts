@@ -43,7 +43,8 @@ export function renderUpdate(r: UpdateCheckResult, gameDir: string): string {
   lines.push(
     `  清单 ${r.lock.files.length} 个 · 可检查 ${r.checked} · 已最新 ${r.upToDate} · ` +
       `${r.updates.length > 0 ? C.yellow : C.green}可更新 ${r.updates.length}${C.reset} · ` +
-      `跳过 ${r.skipped} · 失败 ${r.failed.length}`,
+      `跳过 ${r.skipped} · 失败 ${r.failed.length}` +
+      (r.disabled > 0 ? ` · ${C.dim}已禁用 ${r.disabled}${C.reset}` : ''),
   )
   lines.push('')
 

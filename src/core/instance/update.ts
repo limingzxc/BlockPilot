@@ -25,6 +25,7 @@ import { defineOperation } from '../events/operation.js'
 import { safeJoin } from '../safe-path.js'
 import type { LockedFile, LockFile } from './lock.js'
 import { readLock, writeLock } from './lock.js'
+import { isDisabledAt } from './mods.js'
 
 export interface UpdateCheckItem {
   readonly path: string
@@ -54,6 +55,8 @@ export interface UpdateCheckResult {
   readonly upToDate: number
   /** 没有 projectId/versionId，或不是 Modrinth 来源 */
   readonly skipped: number
+  /** 已禁用的模组数：跳过不查，也不参与替换（ADR-0041 修订） */
+  readonly disabled: number
   readonly updates: readonly UpdateCheckItem[]
   readonly failed: readonly { readonly path: string; readonly error: string }[]
   /** 本次真正替换掉的文件。未传 apply 时为空 */
@@ -119,10 +122,19 @@ export function checkUpdates(opts: UpdateCheckOptions): Operation<UpdateCheckRes
 
     const candidates: LockedFile[] = []
     let skipped = 0
+    let disabled = 0
     for (const file of lock.files) {
       const supported = file.source === 'modrinth' || file.source === 'curseforge'
       if (!supported || file.projectId === undefined || file.versionId === undefined) {
         skipped += 1
+        continue
+      }
+      /**
+       * 已禁用的模组不查也不换。查了会给出一个「更新」，应用时又把
+       * `sodium.jar` 下回来，等于替用户把开关掰回去。
+       */
+      if (isDisabledAt(opts.gameDir, file.path)) {
+        disabled += 1
         continue
       }
       candidates.push(file)
@@ -358,6 +370,7 @@ export function checkUpdates(opts: UpdateCheckOptions): Operation<UpdateCheckRes
       checked: candidates.length,
       upToDate,
       skipped,
+      disabled,
       updates,
       failed,
       applied,

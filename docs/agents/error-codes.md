@@ -33,9 +33,13 @@
 | Code | 含义 |
 |---|---|
 | `INSTANCE_DIR_MISSING` | 实例目录不存在，先跑 `setup` |
+| `INSTANCE_EXISTS` | 目标实例名已被占用（`clone` / `create` 不覆盖已有实例） |
 | `LOCK_NOT_FOUND` | 实例没有 `lock.json`，不是 `deploy` 装出来的 |
 | `LOCK_CORRUPT` | `lock.json` 不是合法 JSON 或结构不对 |
 | `CONFIG_CORRUPT` | `.blockpilot/config.json` 不是合法 JSON 对象 |
+| `BAD_MOD_NAME` | 模组名不合法：为空、带路径分隔符、或不是 `.jar` |
+| `MOD_NOT_FOUND` | `mods/` 里没有这个文件，启停无从下手 |
+| `MODS_DIR_NOT_FOUND` | 实例没有 `mods/` 目录 |
 | `LOADER_UPDATE_NO_RESULT` | 升级加载器后没有产出结果 |
 
 ## Java 与加载器安装

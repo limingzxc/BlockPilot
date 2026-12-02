@@ -15,6 +15,8 @@ export const READ_TOOLS = [
   'blockpilot_launch',
   'blockpilot_java',
   'blockpilot_accounts',
+  'blockpilot_instances',
+  'blockpilot_mods',
 ] as const
 
 export const WRITE_TOOLS = [
@@ -25,6 +27,8 @@ export const WRITE_TOOLS = [
   'blockpilot_loader',
   'blockpilot_config',
   'blockpilot_java_install',
+  'blockpilot_mod_toggle',
+  'blockpilot_create',
 ] as const
 
 export const TOOL_NAMES = [...READ_TOOLS, ...WRITE_TOOLS] as const

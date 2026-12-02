@@ -29,6 +29,7 @@ import type { Operation } from '../events/operation.js'
 import { defineOperation } from '../events/operation.js'
 import type { LoaderRef } from '../instance.js'
 import { safeJoin } from '../safe-path.js'
+import { DISABLED_SUFFIX } from './mods.js'
 
 const LOCK_VERSION = 1
 const LOCK_DIR = '.blockpilot'
@@ -185,6 +186,8 @@ export interface VerifyResult {
   /** 哈希核对通过的文件数 */
   readonly ok: number
   readonly issues: readonly VerifyIssue[]
+  /** 已禁用的模组数：文件改名成 `.disabled` 了，不算缺失（ADR-0041 修订） */
+  readonly disabled: number
   /** 所有文件都在且哈希一致，且上次部署是完整的 */
   readonly okAll: boolean
 }
@@ -219,6 +222,7 @@ export function createVerify(opts: VerifyOptions): Operation<VerifyResult> {
     const issues: VerifyIssue[] = []
     let checked = 0
     let ok = 0
+    let disabled = 0
 
     for (const file of lock.files) {
       if (signal.aborted) return
@@ -229,6 +233,15 @@ export function createVerify(opts: VerifyOptions): Operation<VerifyResult> {
         continue
       }
       if (!existsSync(abs)) {
+        /**
+         * 禁用 = 改名加 `.disabled`（ADR-0041 修订）。
+         * 这是「用户故意关掉的」，不是「文件丢了」——报成 missing 会让每次
+         * 禁用几个模组之后 verify 一片红，用户就再也不看这个命令了。
+         */
+        if (existsSync(`${abs}${DISABLED_SUFFIX}`)) {
+          disabled += 1
+          continue
+        }
         issues.push({ path: file.path, reason: 'missing' })
         continue
       }
@@ -251,6 +264,7 @@ export function createVerify(opts: VerifyOptions): Operation<VerifyResult> {
       checked,
       ok,
       issues: issues.length,
+      disabled,
       complete: lock.complete,
     })
 
@@ -259,6 +273,7 @@ export function createVerify(opts: VerifyOptions): Operation<VerifyResult> {
       checked,
       ok,
       issues,
+      disabled,
       okAll: issues.length === 0 && lock.complete,
     })
     yield Op.done()

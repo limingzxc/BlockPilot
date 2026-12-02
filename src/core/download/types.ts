@@ -50,6 +50,8 @@ export interface DownloadOutcome {
    * （Modrinth 上确实存在差 1 字节的条目），调用方最多提示一句。
    */
   readonly sizeMismatch?: boolean
+  /** 这次是从上次留下的片段续上的（不是从头下） */
+  readonly resumed?: boolean
   readonly attempts: readonly SourceAttempt[]
 }
 

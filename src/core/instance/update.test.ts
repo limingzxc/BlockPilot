@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -84,6 +84,40 @@ test('可更新 / 已最新 / 非 Modrinth 分别归类', async () => {
     assert.equal(r.updates[0]?.from, 'v1')
     assert.equal(r.updates[0]?.to, 'v9')
     assert.equal(r.updates[0]?.fileName, 'new.jar')
+  })
+})
+
+test('已禁用的模组不查也不换：否则会把用户关掉的模组重新下回来', async () => {
+  await withTemp(async (dir) => {
+    mkdirSync(join(dir, 'mods'), { recursive: true })
+    writeFileSync(join(dir, 'mods', 'off.jar.disabled'), 'x')
+    writeLock(
+      dir,
+      buildLock({
+        packName: 't',
+        packKind: 'mrpack',
+        packFile: 'p.mrpack',
+        gameVersion: '1.20.1',
+        loader: LOADER,
+        complete: true,
+        files: [
+          { path: 'mods/off.jar', projectId: 'off', versionId: 'v1', source: 'modrinth', size: 1 },
+        ],
+      }),
+    )
+
+    let asked = 0
+    const resolver: DependencyResolver = {
+      resolve: async () => {
+        asked += 1
+        return version('off', 'v9')
+      },
+    }
+    const r = await collect(checkUpdates({ gameDir: dir, resolver }))
+    assert.equal(asked, 0, '已禁用的模组不该发查询')
+    assert.equal(r.disabled, 1)
+    assert.equal(r.checked, 0)
+    assert.equal(r.updates.length, 0)
   })
 })
 

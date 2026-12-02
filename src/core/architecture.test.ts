@@ -38,6 +38,7 @@ const MODULE_LAYERS: Readonly<Record<string, number>> = {
   'core/operations': 3,
   'core/preflight': 3,
   'core/setup': 3,
+  'core/create': 4,
   'core/deploy': 4,
 }
 

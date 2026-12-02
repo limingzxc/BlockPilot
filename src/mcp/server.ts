@@ -18,10 +18,17 @@ import {
 import { createContentSources } from '../assembly.js'
 import type { DiagResult } from '../core/diagnostics/index.js'
 import { createDiagnose } from '../core/diagnostics/index.js'
-import { assertLogFile, assertModsDir } from '../core/diagnostics/input.js'
+import {
+  assertInsideAllowedRoots,
+  assertLogFile,
+  assertModsDir,
+} from '../core/diagnostics/input.js'
 import { errMessage, isBlockPilotError } from '../core/errors.js'
 import { consumeEvents } from '../core/events/consume.js'
 import { detectHost } from '../core/host/index.js'
+import type { InstanceSummary } from '../core/instance/list.js'
+import { listInstances } from '../core/instance/list.js'
+import { defaultRoot } from '../core/layout.js'
 import { createPreflight } from '../core/preflight/index.js'
 import type { PreflightReport } from '../core/preflight/types.js'
 import { applyProxy } from '../core/proxy.js'
@@ -29,6 +36,7 @@ import { VERSION } from '../core/version-info.js'
 
 const PREFLIGHT_TOOL = 'preflight_modpack'
 const DIAG_TOOL = 'diagnose_crash'
+const LIST_TOOL = 'list_instances'
 
 /**
  * 允许读取的根目录，来自启动 MCP 的客户端环境。
@@ -150,6 +158,33 @@ const tools: Tool[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: LIST_TOOL,
+    title: '列出实例',
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    description: [
+      '列出游戏根目录 `<root>/instances/` 下的全部实例：实例名、MC 版本与加载器、',
+      '启用的模组数、上次部署是否完整。只读、离线，不读 jar、不联网。',
+      '',
+      '适用场景：用户问"我有哪些实例"、"这个实例是什么版本"，或需要在多个实例之间挑一个。',
+      '',
+      '`lock` 字段的含义：',
+      '- complete：上次部署走完且没有失败项',
+      '- incomplete：上次部署没走完，verify 会报不完整',
+      '- corrupt：lock.json 坏了，需要重跑一次 deploy',
+      '- null：没有 lock，不是 deploy 装出来的（手工搭的实例）',
+    ].join('\n'),
+    inputSchema: {
+      type: 'object',
+      properties: {
+        root: {
+          type: 'string',
+          description: '游戏根目录；缺省用 BlockPilot 的默认数据目录。只读 `<root>/instances/`。',
+        },
+      },
+      additionalProperties: false,
+    },
+  },
 ]
 
 /** 把报告压成一段 AI 能直接读的文本。不追求好看，追求信息密度。 */
@@ -204,11 +239,53 @@ function renderDiagForModel(r: DiagResult): string {
   return lines.join('\n')
 }
 
+/** 实例列表的模型侧呈现：一行一个，字段名与 JSON 一致，方便模型引用。 */
+function renderInstancesForModel(root: string, list: readonly InstanceSummary[]): string {
+  const head = `root=${root} instances=${list.length}`
+  if (list.length === 0) return `${head}\n没有实例。`
+  const lines = [head]
+  for (const i of list) {
+    const loader =
+      i.loader.kind === 'vanilla'
+        ? `${i.gameVersion} vanilla`
+        : `${i.gameVersion} ${i.loader.kind} ${i.loader.version}`
+    const lock = i.lock === null ? 'null' : i.lock
+    lines.push(
+      `  - ${i.id} ${loader} mods=${i.enabledMods} disabled=${i.disabledMods} lock=${lock}`,
+    )
+  }
+  return lines.join('\n')
+}
+
 const server = new Server({ name: 'blockpilot', version: VERSION }, { capabilities: { tools: {} } })
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }))
 
 server.setRequestHandler(CallToolRequestSchema, async (request, extra): Promise<CallToolResult> => {
+  if (request.params.name === LIST_TOOL) {
+    const rawRoot = request.params.arguments?.root
+    let root: string
+    try {
+      root =
+        typeof rawRoot === 'string' && rawRoot.length > 0
+          ? assertInsideAllowedRoots(rawRoot, allowedReadRoots())
+          : defaultRoot()
+    } catch (err) {
+      const failure = inputError(err)
+      if (failure !== null) return failure
+      return {
+        content: [{ type: 'text', text: `list_instances input failed: ${errMessage(err)}` }],
+        isError: true,
+      }
+    }
+
+    const instances = listInstances(root)
+    return {
+      content: [{ type: 'text', text: renderInstancesForModel(root, instances) }],
+      structuredContent: { root, instances } as unknown as Record<string, unknown>,
+    }
+  }
+
   if (request.params.name === DIAG_TOOL) {
     const rawLog = request.params.arguments?.logPath
     if (typeof rawLog !== 'string' || rawLog.length === 0) {

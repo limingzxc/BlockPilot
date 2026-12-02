@@ -5,6 +5,8 @@ export interface VerifyPayloads {
     readonly checked: number
     readonly ok: number
     readonly issues: number
+    /** 改名成 `.disabled` 的模组数：文件在，但没参与哈希核对（ADR-0041 修订） */
+    readonly disabled: number
     readonly complete: boolean
   }
 }

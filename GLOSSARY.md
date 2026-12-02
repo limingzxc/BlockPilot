@@ -56,7 +56,10 @@ core 暴露的最小可执行单元。必须可取消、可重入、可观察。
 Operation 的唯一输出形式。core 内不允许直接写 stdout——所有状态变化必须先成为事件。
 
 **Consumer（消费者）**
-订阅 OpEvent 的外壳。目前有 `cli` 和 `mcp`，未来的 `gui` 是第三个。Consumer 之间不共享**渲染**代码，只共享 core——消费循环骨架是 `core/events/consume.ts` 的 `consumeEvents`（ADR-0050）。
+订阅 OpEvent 的外壳。目前有 `cli`、`mcp` 与 `dsh`（`integrations/dsh-blockpilot`）；
+`gui` 是**预留位**，未建。Consumer 之间不共享**渲染**代码，只共享 core——消费循环骨架是
+`core/events/consume.ts` 的 `consumeEvents`（ADR-0050）。GUI 的预留只落成三条约束
+（公共导出、事件是唯一数据源、消费循环只走 `consumeEvents`），见 ADR-0055。
 
 **Renderer（渲染器）**
 Consumer 内部的 module：接收 `OpEvent` 流，产出人类/AI 可读的输出，并把它映射成退出码。缺省渲染（进度单行刷新、failed 红字）在 `cli/ui.ts` 的 `consume` 里实现一次；下载类事件（进度 + 成功/缓存/失败）走 `cli/render/download.ts`，命令只声明事件码族。
@@ -92,7 +95,10 @@ OAuth 的一种授权方式：服务端给出一组 `user_code` + `verification_
 MCP 暴露的工具分组，六组：`instance` / `package` / `config` / `repository` / `account` / `loader`。
 
 **Forbidden operation（禁区操作）**
-刻意不暴露给 AI 的操作：**启动游戏（run）** 与 **账户授权（OAuth）**。理由：不可幂等、不可回滚。装错模组能删，用你的账号启动一次游戏撤不回来。
+刻意不暴露给 AI 的操作：**启动游戏（run）**、**账户授权（OAuth）**、**删除实例（delete）**。理由：不可幂等、不可回滚。装错模组能删，用你的账号启动一次游戏撤不回来，删掉的实例目录也回不来。
+
+**Mod toggle（模组启停）**
+把 `mods/` 里的一个 jar 标记为启用或禁用。禁用 = 改名加 `.disabled` 后缀，磁盘仍是唯一事实源，lock 不记录禁用集合（ADR-0041 修订）。判断「是否启用」只有一个入口：`core/instance/mods.ts`。用 `Mod toggle`，不用「开关模组」「禁用插件」。
 
 ## 避免的说法
 

@@ -18,6 +18,8 @@ export type { ResolveAccountOptions, ResolveResult } from './core/auth/index.js'
 export { authStorePath, loadStore, resolveAccount } from './core/auth/index.js'
 export type { AuthAccount } from './core/auth/types.js'
 export type { ContentSource, VersionInfo } from './core/content-source.js'
+export type { CreateOptions, CreateResult } from './core/create/index.js'
+export { createInstance } from './core/create/index.js'
 export type { CfFileInfo, CurseforgeLike } from './core/curseforge.js'
 export type { DeployOptions, DeployPlan, DeployResult } from './core/deploy/index.js'
 export { createDeploy } from './core/deploy/index.js'
@@ -47,11 +49,26 @@ export type {
 export { Op } from './core/events/index.js'
 export type { Operation } from './core/events/operation.js'
 export { detectHost } from './core/host/index.js'
+export type { CloneOptions, CloneResult } from './core/instance/clone.js'
+export { CLONE_SKIP, createClone } from './core/instance/clone.js'
 export type { InstanceConfig } from './core/instance/config.js'
 export { configPath, readConfig, writeConfig } from './core/instance/config.js'
+export type { InstanceFootprint } from './core/instance/delete.js'
+export { deleteInstance, measureInstance, previewInstance } from './core/instance/delete.js'
+export { assertInstanceFree, resolveInstanceDir } from './core/instance/dir.js'
+export type { InstanceSummary, LockState } from './core/instance/list.js'
+export { instancesDir, listInstances } from './core/instance/list.js'
 export { updateLoader } from './core/instance/loader-update.js'
 export type { LockedFile, LockFile, VerifyResult } from './core/instance/lock.js'
 export { createVerify, lockPath, readLock } from './core/instance/lock.js'
+export type { ModsDirScan, ModToggleResult } from './core/instance/mods.js'
+export {
+  isDisabled,
+  normalizeModName,
+  scanModsDir,
+  setModEnabled,
+  setModsEnabled,
+} from './core/instance/mods.js'
 export type { UpdateCheckItem, UpdateCheckResult } from './core/instance/update.js'
 export { checkUpdates } from './core/instance/update.js'
 export type { HostProfile, LoaderKind } from './core/instance.js'

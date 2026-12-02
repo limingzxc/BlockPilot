@@ -1,14 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -66,6 +58,34 @@ before(async () => {
         // 头发完了就不动了：模拟半死不活的连接（没有 FIN，也没有 RST）
         res.writeHead(200, { 'content-type': 'application/octet-stream' })
         res.write(BODY.subarray(0, 4))
+        return
+      case '/range': // 支持 Range：带 Range 头就回 206 + 剩余字节
+        {
+          const header = req.headers.range
+          const match = header === undefined ? null : /^bytes=(\d+)-$/.exec(header)
+          if (match === null) {
+            res.writeHead(200, { 'content-type': 'application/octet-stream' })
+            res.end(BODY)
+            return
+          }
+          const from = Number(match[1])
+          if (from >= BODY.byteLength) {
+            res.writeHead(416, { 'content-range': `bytes */${String(BODY.byteLength)}` })
+            res.end()
+            return
+          }
+          res.writeHead(206, {
+            'content-type': 'application/octet-stream',
+            'content-range': `bytes ${String(from)}-${String(BODY.byteLength - 1)}/${String(BODY.byteLength)}`,
+            'content-length': String(BODY.byteLength - from),
+          })
+          res.end(BODY.subarray(from))
+          return
+        }
+      case '/norange':
+        // 忽略 Range，永远回整份：老镜像常见
+        res.writeHead(200, { 'content-type': 'application/octet-stream' })
+        res.end(BODY)
         return
       default:
         // /redirect-chain/3 → /redirect-chain/2 → … → /good
@@ -188,29 +208,29 @@ test('已有文件哈希不符时会重新下载覆盖', async () => {
   assert.deepEqual(readFileSync(t.destPath), BODY)
 })
 
-test('连接卡住时按空闲超时中止，不留半成品', async () => {
+test('连接卡住时按空闲超时中止：不留成品，.part 留给下次续传', async () => {
   const t = task('/stall', 'stall.jar')
   await assert.rejects(
     () => downloadOne(t, [direct], signal, { idleTimeoutMs: 500 }),
     /没有收到数据/,
   )
   assert.equal(existsSync(t.destPath), false)
-  assert.deepEqual(
-    readdirSync(join(t.destPath, '..')).filter((n) => n.endsWith('.part')),
-    [],
-  )
+  // 半成品改名成 .part 保留：这正是断点续传的前提（ADR-0056）
+  assert.equal(existsSync(`${t.destPath}.part`), true)
+  // 锁必须释放，否则下次会被判成「别的进程在写」
+  assert.equal(existsSync(`${t.destPath}.part.lock`), false)
 })
 
 test('写盘失败（.part 被占成目录）不会变成 uncaughtException', async () => {
   const t = task('/good', 'blocked.jar')
   // 模拟磁盘写满 / 杀软锁文件：createWriteStream 打开失败时错误发生在
   // 「等下一个网络块」的间隙，没有 error 监听就会带堆栈崩掉整个进程
-  mkdirSync(`${t.destPath}.${process.pid}.part`, { recursive: true })
+  mkdirSync(`${t.destPath}.part`, { recursive: true })
   await assert.rejects(
     () => downloadOne(t, [direct], signal),
     (err: Error) => {
       assert.equal(err.name, 'NetworkError')
-      assert.match(err.message, /EISDIR|directory/i)
+      assert.match(err.message, /EISDIR|EPERM|directory/i)
       return true
     },
   )
@@ -315,4 +335,47 @@ test('所有源都失败时抛 NetworkError，带地址与各源原因（issue #
       return true
     },
   )
+})
+
+test('断点续传：已有片段时只请求剩余字节，哈希仍覆盖整份', async () => {
+  const t = task('/range', 'resume.jar')
+  const half = Math.floor(BODY.byteLength / 2)
+  writeFileSync(`${t.destPath}.part`, BODY.subarray(0, half))
+
+  const out = await downloadOne(t, [direct], signal)
+  assert.equal(out.resumed, true)
+  assert.equal(out.bytes, BODY.byteLength)
+  assert.deepEqual(readFileSync(t.destPath), BODY)
+  // 片段与锁都不该留下
+  assert.equal(existsSync(`${t.destPath}.part`), false)
+  assert.equal(existsSync(`${t.destPath}.part.lock`), false)
+})
+
+test('服务器忽略 Range 时退回整份下载，结果仍然正确', async () => {
+  const t = task('/norange', 'norange.jar')
+  writeFileSync(`${t.destPath}.part`, BODY.subarray(0, 10))
+
+  const out = await downloadOne(t, [direct], signal)
+  assert.equal(out.resumed, undefined)
+  assert.deepEqual(readFileSync(t.destPath), BODY)
+  assert.equal(existsSync(`${t.destPath}.part`), false)
+})
+
+test('片段前缀是坏的：哈希不符，坏片段被丢掉', async () => {
+  const t = task('/range', 'bad-part.jar')
+  const half = Math.floor(BODY.byteLength / 2)
+  writeFileSync(`${t.destPath}.part`, Buffer.alloc(half, 0x41))
+
+  await assert.rejects(() => downloadOne(t, [direct], signal), /hash mismatch/)
+  assert.equal(existsSync(`${t.destPath}.part`), false, '坏片段必须删掉，不能拿去续传')
+  assert.equal(existsSync(`${t.destPath}.part.lock`), false)
+})
+
+test('片段已经下满但哈希没过：丢掉重下，不当作续传', async () => {
+  const t = task('/good', 'full-part.jar')
+  writeFileSync(`${t.destPath}.part`, Buffer.alloc(BODY.byteLength, 0x41))
+
+  const out = await downloadOne(t, [direct], signal)
+  assert.equal(out.resumed, undefined)
+  assert.deepEqual(readFileSync(t.destPath), BODY)
 })

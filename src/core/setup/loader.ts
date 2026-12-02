@@ -18,6 +18,7 @@ import type { OpEvent } from '../events/index.js'
 import { Op } from '../events/index.js'
 import type { Operation } from '../events/operation.js'
 import { defineOperation } from '../events/operation.js'
+import { writeInstanceIdentity } from '../instance/identity.js'
 import type { LoaderKind } from '../instance.js'
 import { createFabricSetup } from './fabric.js'
 import { createForgeSetup } from './forge.js'
@@ -147,6 +148,19 @@ export function createLoaderInstall(opts: LoaderInstallOptions): Operation<Loade
       yield Op.failed('LOADER_FAILED', '加载器没装成')
       return
     }
+
+    /**
+     * 装完就把身份写回 `mmc-pack.json`。
+     *
+     * profile 型加载器（Fabric / Quilt）在自己的 adapter 里写过；Forge / NeoForge
+     * 走官方 installer，从来没有写过——于是 `forge 1.20.1` 之后实例仍被读成原版，
+     * `preflight` 把所有模组判成 LOADER_MISMATCH，`instances` 显示「原版」。
+     * 写在这里是因为这是「把某个 Loader 装进 Instance」的唯一出口。
+     */
+    writeInstanceIdentity(opts.layout.gameDir, {
+      gameVersion: opts.gameVersion,
+      loader: { kind: opts.kind, version: result.loaderVersion },
+    })
 
     yield Op.result(result)
     yield Op.done()

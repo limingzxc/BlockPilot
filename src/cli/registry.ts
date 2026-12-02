@@ -8,16 +8,21 @@
 import type { Command } from './command/define.js'
 import { cmdAccounts } from './commands/accounts.js'
 import { cmdAssets } from './commands/assets.js'
+import { cmdClone } from './commands/clone.js'
 import { cmdConfig } from './commands/config.js'
+import { cmdCreate } from './commands/create.js'
+import { cmdDelete } from './commands/delete.js'
 import { cmdDeploy } from './commands/deploy.js'
 import { cmdDiag } from './commands/diag.js'
 import { cmdFabric } from './commands/fabric.js'
 import { cmdForge, cmdNeoforge } from './commands/forge.js'
 import { cmdInstall } from './commands/install.js'
+import { cmdInstances } from './commands/instances.js'
 import { cmdJava } from './commands/java.js'
 import { cmdLaunch } from './commands/launch.js'
 import { cmdLogin } from './commands/login.js'
 import { cmdLogs } from './commands/logs.js'
+import { cmdMods } from './commands/mods.js'
 import { cmdPreflight } from './commands/preflight.js'
 import { cmdQuilt } from './commands/quilt.js'
 import { cmdRun } from './commands/run.js'
@@ -39,9 +44,14 @@ export const COMMANDS: readonly Command[] = [
   cmdForge,
   cmdNeoforge,
   cmdDeploy,
+  cmdCreate,
+  cmdInstances,
   cmdVerify,
   cmdUpdate,
   cmdConfig,
+  cmdMods,
+  cmdClone,
+  cmdDelete,
   cmdLaunch,
   cmdRun,
   cmdLogs,

@@ -37,6 +37,11 @@ export function renderVerify(r: VerifyResult, gameDir: string): string {
         ? `${C.green}无问题${C.reset}`
         : `${C.red}问题 ${r.issues.length}${C.reset}`),
   )
+  if (r.disabled > 0) {
+    lines.push(
+      `  已禁用    ${r.disabled} 个  ${C.dim}文件在，改名成 .disabled，不参与核对${C.reset}`,
+    )
+  }
   lines.push('')
 
   const label: Record<VerifyResult['issues'][number]['reason'], string> = {

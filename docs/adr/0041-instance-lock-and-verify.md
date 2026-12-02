@@ -106,3 +106,21 @@ ADR-0001 说「实例配置、任务记录、已装内容清单必须是磁盘�
 - **自动修复**：`verify` 只报告，不下载。修复由人确认后跑 `update --apply` 或重跑 deploy。
 - **更新加载器**：`update --loader` 支持 Fabric / Quilt / Forge / NeoForge。
   NeoForge 没有 promotions，从 `maven-metadata.xml` 按 MC 版本前缀取最高构建。
+
+## 修订 2026-12-01：禁用模组不是缺失
+
+模组启停（ADR-0055 判进 core）跟本文的「lock 是磁盘事实」正面相撞：
+`verify` 按 lock 里的 `path` 逐个 stat，把 `mods/sodium.jar` 改名成
+`mods/sodium.jar.disabled` 之后，每个被禁用的模组都会报一条 `missing`。
+
+裁决：**后缀法，磁盘仍是唯一事实源。**
+
+- 禁用 = 文件改名加 `.disabled` 后缀，与 HMCL / Prism 一致；用户手工改名也认。
+- lock **不记录**禁用集合。记录它就等于让 lock 与磁盘可能分叉——lock 说禁用、磁盘上文件还在，
+  或者反过来。这违背本文开头的前提。
+- 「什么算已禁用」只有一个判断入口：`src/core/instance/mods.ts`。`verify` / `preflight` /
+  `diag` / `update` 四处都从它取，禁止各自 `endsWith('.disabled')`。
+- 对 `verify` 的语义补充：**禁用文件不算 missing**，但要在结果里单列
+  「已禁用 N 个」——用户需要知道「文件都在」这个结论是排除了哪些文件之后得出的。
+
+代价是四处消费点都要改一遍；收益是 lock 与磁盘永远一致，`verify` 离线可用的性质不变。

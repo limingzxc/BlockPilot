@@ -1,10 +1,13 @@
+import type { Hash } from 'node:crypto'
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
 import {
+  closeSync,
   createReadStream,
   createWriteStream,
   existsSync,
   mkdirSync,
+  openSync,
   renameSync,
   statSync,
   unlinkSync,
@@ -165,6 +168,7 @@ async function fetchFollowingRedirects(
   url: string,
   extraHosts: readonly string[],
   signal: AbortSignal,
+  headers: Readonly<Record<string, string>> = {},
 ): Promise<Response> {
   let current = new URL(url)
   const seen = new Set([current.href])
@@ -173,7 +177,7 @@ async function fetchFollowingRedirects(
     const res = await fetch(current, {
       signal,
       redirect: 'manual',
-      headers: { 'User-Agent': USER_AGENT },
+      headers: { 'User-Agent': USER_AGENT, ...headers },
     })
     if (!REDIRECT_STATUS.has(res.status)) return res
 
@@ -235,6 +239,17 @@ export async function verifyExisting(
  */
 const IDLE_TIMEOUT_MS = 30_000
 
+/** 把已存在的片段喂进哈希，返回喂了多少字节。断点续传时用它接上进度。 */
+async function seedHash(hash: Hash, path: string): Promise<number> {
+  let bytes = 0
+  for await (const chunk of createReadStream(path)) {
+    const buf = chunk as Buffer
+    hash.update(buf)
+    bytes += buf.byteLength
+  }
+  return bytes
+}
+
 async function fetchToFile(
   url: string,
   partPath: string,
@@ -242,7 +257,9 @@ async function fetchToFile(
   signal: AbortSignal,
   extraHosts: readonly string[],
   idleTimeoutMs: number = IDLE_TIMEOUT_MS,
-): Promise<{ bytes: number; digest: string; finalUrl: string }> {
+  /** 磁盘上已有多少字节；> 0 时发 Range 请求 */
+  resumeFrom = 0,
+): Promise<{ bytes: number; digest: string; finalUrl: string; resumed: boolean }> {
   const controller = new AbortController()
   const onAbort = (): void => controller.abort()
   signal.addEventListener('abort', onAbort, { once: true })
@@ -267,17 +284,35 @@ async function fetchToFile(
 
   try {
     arm()
-    const res = await fetchFollowingRedirects(url, extraHosts, controller.signal)
+    const rangeHeader =
+      resumeFrom > 0 ? { Range: `bytes=${String(resumeFrom)}-` } : ({} as Record<string, string>)
+    const res = await fetchFollowingRedirects(url, extraHosts, controller.signal, rangeHeader)
+    /**
+     * 206 = 服务端接受了 Range，接着写；200 = 忽略了 Range，只能从头来。
+     * 416 = 本地片段不小于远端文件：片段是坏的（或文件在服务端变小了），
+     * 抛错让上层删掉片段重下，别把它当成功。
+     */
+    if (res.status === 416) throw new BadPart('断点续传范围无效：本地片段不小于远端文件')
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     if (res.body === null) throw new Error('empty response body')
 
+    const append = resumeFrom > 0 && res.status === 206
     const hash = createHash(algo)
-    const out = createWriteStream(partPath)
+    let bytes = 0
+    if (append) {
+      try {
+        bytes = await seedHash(hash, partPath)
+      } catch {
+        // 片段在请求期间被删了：退回整份下载，不能带着空哈希往下写
+        throw new Error('本地片段读不了，放弃续传')
+      }
+    }
+
+    const out = createWriteStream(partPath, append ? { flags: 'a' } : {})
     out.on('error', (err) => {
       writeError ??= err
       controller.abort()
     })
-    let bytes = 0
     try {
       for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
         arm()
@@ -292,7 +327,7 @@ async function fetchToFile(
     } finally {
       if (!out.closed) out.destroy()
     }
-    return { bytes, digest: hash.digest('hex'), finalUrl: res.url }
+    return { bytes, digest: hash.digest('hex'), finalUrl: res.url, resumed: append }
   } catch (err) {
     if (writeError !== undefined) throw writeError
     if (stalled) {
@@ -302,6 +337,70 @@ async function fetchToFile(
   } finally {
     if (idleTimer !== undefined) clearTimeout(idleTimer)
     signal.removeEventListener('abort', onAbort)
+  }
+}
+
+/** 拿到的字节是错的：片段必须丢掉，不能拿去续传。 */
+class HashMismatch extends Error {}
+
+/** 本地片段与远端对不上（416）：同样是坏片段。 */
+class BadPart extends Error {}
+
+/** 片段锁：10 分钟没动过就认为上一个进程已经不在了。 */
+const STALE_LOCK_MS = 10 * 60_000
+
+interface PartHandle {
+  readonly path: string
+  /** false = 别的进程正在下同一个文件，用私有片段，不续传也不共享 */
+  readonly resumable: boolean
+  release(): void
+}
+
+/**
+ * 取一个可写的片段路径。
+ *
+ * 固定 `.part` 才能跨进程续传；但两个 BlockPilot 同时下同一个文件会互相覆盖，
+ * 所以用一把 `wx` 锁仲裁：拿到锁的用固定名（可续传），拿不到的退回进程私有名。
+ * 锁文件本身会过期——进程被强杀时没人删它，10 分钟后视为失效。
+ */
+function acquirePart(destPath: string): PartHandle {
+  const stable = `${destPath}.part`
+  const lockPath = `${destPath}.part.lock`
+
+  const tryLock = (): boolean => {
+    try {
+      closeSync(openSync(lockPath, 'wx'))
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  let locked = tryLock()
+  if (!locked && existsSync(lockPath)) {
+    try {
+      if (Date.now() - statSync(lockPath).mtimeMs > STALE_LOCK_MS) {
+        unlinkSync(lockPath)
+        locked = tryLock()
+      }
+    } catch {
+      // 另一个进程刚好释放了锁：这次就拿不到，退回私有片段
+    }
+  }
+
+  if (!locked) {
+    return { path: `${destPath}.${process.pid}.part`, resumable: false, release: () => {} }
+  }
+  return {
+    path: stable,
+    resumable: true,
+    release: () => {
+      try {
+        unlinkSync(lockPath)
+      } catch {
+        // 已经没了
+      }
+    },
   }
 }
 
@@ -339,84 +438,113 @@ export async function downloadOne(
   const expected = task.hashes[algo] as string
 
   mkdirSync(dirname(task.destPath), { recursive: true })
-  // 带上 pid：两个进程同时下同一个文件时，固定 `.part` 会互相覆盖，
-  // 最终 rename 的可能是对方写了一半的字节
-  const partPath = `${task.destPath}.${process.pid}.part`
+  const part = acquirePart(task.destPath)
+  const partPath = part.path
   const attempts: SourceAttempt[] = []
 
-  for (const source of sources) {
-    if (signal.aborted) throw new Error('aborted')
-    const raw = new URL(task.url)
-    const target = source.rewrite(raw)
-    // null = 这个源不覆盖该 URL。跳过，不计入 attempts，也不算失败。
-    if (target === null) continue
-
-    try {
-      // 镜像可能把地址改到任意 host；改写结果同样要过白名单
-      assertSafeDownloadUrl(target, task.allowHosts ?? [])
-      const { bytes, digest, finalUrl } = await fetchToFile(
-        target,
-        partPath,
-        algo,
-        signal,
-        task.allowHosts ?? [],
-        opts.idleTimeoutMs,
-      )
-      // **哈希是唯一裁判**（ADR-0005）。`expectedSize` 只是索引里的元数据，
-      // 和 CDN 上的真实字节数本来就可能不一致：Modrinth 上确有 fileSize 差
-      // 1 字节、sha1 完全相同的文件（Better MC 的 balm / geckolib 等 14 个）。
-      // 以前先比 size 再比哈希，合法文件直接判死，热门整合包装不上。
-      /**
-       * 镜像会看 UA，也可能用 HTTP 200 返回错误页。
-       *
-       * 实测 MCIM 在服务不可用时返回 `200 OK` + 一张 2231 字节的
-       * "Service Temporarily Unavailable" HTML。状态码完全不可信——
-       * 这就是为什么每个文件都必须过哈希，而不是看 res.ok 就落盘。
-       */
-      if (digest !== expected) {
-        const sizeNote =
-          task.expectedSize > 0 && bytes !== task.expectedSize
-            ? `，体积 ${bytes} 与索引 ${task.expectedSize} 也不符`
-            : ''
-        throw new Error(
-          `hash mismatch (${algo} ${digest.slice(0, 8)}… != ${expected.slice(0, 8)}…)${sizeNote}，可能拿到了错误页`,
-        )
-      }
-      const sizeMismatch = task.expectedSize > 0 && bytes !== task.expectedSize
-      renameSync(partPath, task.destPath)
-      attempts.push({ source: source.name, ok: true })
-      return {
-        fileName: task.fileName,
-        bytes,
-        source: source.name,
-        credit: source.credit,
-        finalUrl,
-        skipped: false,
-        ...(sizeMismatch ? { sizeMismatch: true } : {}),
-        attempts,
-      }
-    } catch (err) {
-      attempts.push({
-        source: source.name,
-        ok: false,
-        error: errMessage(err),
-      })
-      if (existsSync(partPath)) {
-        try {
-          unlinkSync(partPath)
-        } catch {
-          // 清不掉半成品不影响后续重试，只是留个垃圾文件
-        }
+  /**
+   * 上一次留下的片段能不能接着用。
+   *
+   * 片段已经不小于索引里的体积，说明它要么下满了却没通过哈希（坏片段），
+   * 要么远端变小了——两种都不能续，直接丢掉从头来。
+   */
+  let resumeFrom = 0
+  if (part.resumable && existsSync(partPath)) {
+    const size = statSync(partPath).size
+    resumeFrom = task.expectedSize > 0 && size >= task.expectedSize ? 0 : size
+    if (resumeFrom === 0) {
+      try {
+        unlinkSync(partPath)
+      } catch {
+        // 删不掉就当作 0 字节重下，写入会覆盖
       }
     }
   }
 
-  const detail = attempts.map((a) => `${a.source}: ${a.error ?? 'unknown'}`).join('; ')
-  // 全源失败是最常见的网络故障，不是「unexpected error」：抛 NetworkError，
-  // 让 CLI 走那条带地址与建议的分支（issue #6）。
-  // 没有任何源覆盖这个 URL 时 attempts 为空，也要给出可读的原因。
-  throw new NetworkError(
-    task.url,
-    attempts.length === 0 ? '没有可用的下载源覆盖这个地址' : `所有源都失败 — ${detail}`,
-  )
+  try {
+    for (const source of sources) {
+      if (signal.aborted) throw new Error('aborted')
+      const raw = new URL(task.url)
+      const target = source.rewrite(raw)
+      // null = 这个源不覆盖该 URL。跳过，不计入 attempts，也不算失败。
+      if (target === null) continue
+
+      try {
+        // 镜像可能把地址改到任意 host；改写结果同样要过白名单
+        assertSafeDownloadUrl(target, task.allowHosts ?? [])
+        const { bytes, digest, finalUrl, resumed } = await fetchToFile(
+          target,
+          partPath,
+          algo,
+          signal,
+          task.allowHosts ?? [],
+          opts.idleTimeoutMs,
+          resumeFrom,
+        )
+        // **哈希是唯一裁判**（ADR-0005）。`expectedSize` 只是索引里的元数据，
+        // 和 CDN 上的真实字节数本来就可能不一致：Modrinth 上确有 fileSize 差
+        // 1 字节、sha1 完全相同的文件（Better MC 的 balm / geckolib 等 14 个）。
+        // 以前先比 size 再比哈希，合法文件直接判死，热门整合包装不上。
+        /**
+         * 镜像会看 UA，也可能用 HTTP 200 返回错误页。
+         *
+         * 实测 MCIM 在服务不可用时返回 `200 OK` + 一张 2231 字节的
+         * "Service Temporarily Unavailable" HTML。状态码完全不可信——
+         * 这就是为什么每个文件都必须过哈希，而不是看 res.ok 就落盘。
+         */
+        if (digest !== expected) {
+          const sizeNote =
+            task.expectedSize > 0 && bytes !== task.expectedSize
+              ? `，体积 ${bytes} 与索引 ${task.expectedSize} 也不符`
+              : ''
+          throw new HashMismatch(
+            `hash mismatch (${algo} ${digest.slice(0, 8)}… != ${expected.slice(0, 8)}…)${sizeNote}，可能拿到了错误页`,
+          )
+        }
+        const sizeMismatch = task.expectedSize > 0 && bytes !== task.expectedSize
+        renameSync(partPath, task.destPath)
+        attempts.push({ source: source.name, ok: true })
+        return {
+          fileName: task.fileName,
+          bytes,
+          source: source.name,
+          credit: source.credit,
+          finalUrl,
+          skipped: false,
+          ...(sizeMismatch ? { sizeMismatch: true } : {}),
+          ...(resumed ? { resumed: true } : {}),
+          attempts,
+        }
+      } catch (err) {
+        const message = errMessage(err)
+        attempts.push({ source: source.name, ok: false, error: message })
+        /**
+         * 哈希不符 = 拿到的字节是错的，片段必须丢；网络中断 = 片段是好的，
+         * 留着下次续。以前一律删，等于把断点续传的前提删掉了。
+         */
+        const badBytes = err instanceof HashMismatch || err instanceof BadPart
+        if (badBytes && existsSync(partPath)) {
+          try {
+            unlinkSync(partPath)
+          } catch {
+            // 删不掉也没关系：下一轮 resumeFrom 会因为「已下满」被重置为 0
+          }
+          resumeFrom = 0
+          continue
+        }
+        resumeFrom = existsSync(partPath) ? statSync(partPath).size : 0
+      }
+    }
+
+    const detail = attempts.map((a) => `${a.source}: ${a.error ?? 'unknown'}`).join('; ')
+    // 全源失败是最常见的网络故障，不是「unexpected error」：抛 NetworkError，
+    // 让 CLI 走那条带地址与建议的分支（issue #6）。
+    // 没有任何源覆盖这个 URL 时 attempts 为空，也要给出可读的原因。
+    throw new NetworkError(
+      task.url,
+      attempts.length === 0 ? '没有可用的下载源覆盖这个地址' : `所有源都失败 — ${detail}`,
+    )
+  } finally {
+    part.release()
+  }
 }
