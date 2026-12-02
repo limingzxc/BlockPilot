@@ -48,10 +48,17 @@ blockpilot --help   # 自检，退出码 0 即可用
 
 `skills/` 下两个技能都随仓库与 npm 包分发：
 
-- `blockpilot-install`：安装流程（本文上面那段「一句话交给 agent」指向的就是它）
+- `blockpilot-install`：安装流程（上面「一句话交给 agent」指向的就是它）
 - `blockpilot-modpack`：日常操作的「需求 → 命令」映射，防止 AI 自己写脚本下载 jar
 
-想让它自动触发，文件得在客户端的技能目录里：WorkBuddy 为 `~/.workbuddy-ai/skills/`（旧版是 `~/.workbuddy/skills/`），Trae 为 `.trae/skills/`。把目录复制进去，之后说「安装 BlockPilot」「装个整合包」即生效。
+**每个客户端读技能的目录都不一样，且会变**，所以这里不写死路径——安装技能会先探测已知位置，探测不到就问你。已知的两例仅供参考：
+
+| 客户端 | 目录 | 级别 |
+|---|---|---|
+| WorkBuddy | `~/.workbuddy-ai/skills/`（旧版 `~/.workbuddy/skills/`） | 用户级 |
+| Trae | `.trae/skills/` | 项目级 |
+
+复制的是整个目录（含 `SKILL.md`）。客户端不支持技能时不用硬塞，改在项目根目录写规则即可，见下一节。
 
 ## 用法
 
@@ -210,7 +217,7 @@ MCP 只有三个只读工具，装包、启停、新建这些写操作要走 CLI
 不确定用哪条先跑 `blockpilot --help`。命令都支持 `--json`，解析 JSON 不要抓屏。
 ```
 
-支持技能的客户端（WorkBuddy、Trae）可以用更省事的方式：把 `skills/blockpilot-modpack/` 复制进客户端技能目录（WorkBuddy 为 `~/.workbuddy/skills/`），之后提到「整合包」「崩溃日志」会自动命中，不需要每次贴规则。
+支持技能的客户端（WorkBuddy、Trae 等）可以用更省事的方式：把 `skills/blockpilot-modpack/` 复制进客户端技能目录，之后提到「整合包」「崩溃日志」会自动命中，不需要每次贴规则。目录因客户端而异，见上一节。
 
 三条经验，来自实际踩坑：
 
