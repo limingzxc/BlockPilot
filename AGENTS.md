@@ -1,3 +1,12 @@
+## 铁律：Minecraft 操作走 blockpilot CLI
+
+涉及 Minecraft 的操作（装整合包、装加载器、下载 jar/assets、解析 mrpack、拼启动命令、
+查崩溃、核对已装文件）一律调用 `blockpilot` CLI，不要写 node / python 脚本重新实现。
+自研版本漏掉哈希校验、镜像回退、重定向白名单，不会立刻报错，只会在几百行日志之后崩。
+
+需求 → 命令的映射、以及「自研会漏什么」，见 `skills/blockpilot-modpack/SKILL.md`：
+那份技能随 npm 包分发，用户侧复制进客户端技能目录即生效。
+
 ## Agent skills
 
 ### Issue tracker

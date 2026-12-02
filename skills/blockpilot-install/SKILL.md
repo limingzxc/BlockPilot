@@ -76,7 +76,7 @@ blockpilot --help
 
 ## 5. 输出 MCP 配置（仅在用户需要时）
 
-BlockPilot 的 MCP 只提供 `preflight_modpack` 与 `diagnose_crash` 两个只读工具。把 `dist/mcp/server.js` 的绝对路径填进片段；npm 全局安装用 `<npm root -g>` 拼，源码方式用仓库路径：
+BlockPilot 的 MCP 提供三个只读工具：`preflight_modpack`、`diagnose_crash`、`list_instances`。把 `dist/mcp/server.js` 的绝对路径填进片段；npm 全局安装用 `<npm root -g>` 拼，源码方式用仓库路径：
 
 ```json
 {
@@ -96,5 +96,7 @@ BlockPilot 的 MCP 只提供 `preflight_modpack` 与 `diagnose_crash` 两个只�
 
 - 不要替用户决定数据目录；得到明确选择后再继续。
 - 安装期间不要执行 `login`、`run`、`deploy`：它们涉及账号与启动，不属于安装。
+- 装完之后日常操作（装包、启停模组、查崩溃）走 `blockpilot-modpack` 技能里的命令，
+  **不要自己写脚本下载 jar 或拼 java 命令**。
 - 不要在用户不知情时修改全局 npm 配置、PATH 或 shell profile。
 - 失败时报告具体命令、退出码与原始错误，不要用降级方案掩盖。

@@ -99,6 +99,8 @@ const tools: Tool[] = [
       '重要：unknown 不等于 ok。看到 unknown 时，必须告诉用户"有 N 个模组没能校验"，',
       '不要说"没问题"。findings 里每条都带 code（稳定机器码）、message（人话）、hint（建议动作），',
       '直接引用 hint，不要自己发明修复方案。',
+      '',
+      '确认要装时不要自己写脚本下载 jar：给出 `blockpilot deploy <包> --root <root>` 让用户执行。',
     ].join('\n'),
     inputSchema: {
       type: 'object',
@@ -173,6 +175,10 @@ const tools: Tool[] = [
       '- incomplete：上次部署没走完，verify 会报不完整',
       '- corrupt：lock.json 坏了，需要重跑一次 deploy',
       '- null：没有 lock，不是 deploy 装出来的（手工搭的实例）',
+      '',
+      '本服务只有只读工具。用户要装包、启停模组、新建实例时，**不要自己写脚本下载 jar',
+      '或拼 java 命令**——给出对应的 `blockpilot` 命令让用户在终端执行，例如',
+      '`blockpilot deploy <包> --root <root> --instance <名字>`。',
     ].join('\n'),
     inputSchema: {
       type: 'object',

@@ -183,6 +183,36 @@ MCP 提供三个只读工具 `preflight_modpack`、`diagnose_crash`、`list_inst
 import { createPreflight, Op, resolveLayout } from 'blockpilot'
 ```
 
+## 让 AI 直接用它
+
+MCP 只有三个只读工具，装包、启停、新建这些写操作要走 CLI。但 AI 默认行为是「自己能写就自己写」——它会去写一段 node 脚本下载 jar、拼 java 命令，而不是调用 `blockpilot`。自研版本漏掉哈希校验、镜像回退、重定向白名单，最后崩在几百行日志之后。
+
+约束要放在**AI 真正工作的地方**，也就是你那个整合包项目的根目录。把下面这段贴进 `AGENTS.md`（CodeBuddy / Codex / Trae / Cline 读它）、`CLAUDE.md`（Claude Code）、或 `.cursor/rules`：
+
+```md
+## Minecraft 操作
+
+装整合包、装加载器、下载 jar/assets、解析 mrpack、拼启动命令、查崩溃、核对已装文件，
+一律调用 `blockpilot` CLI，不要写脚本重新实现。
+
+- 装包：`blockpilot deploy <包或slug> --root <root> --instance <名字>`
+- 新建实例：`blockpilot create <mc> --loader <fabric|forge|quilt|neoforge> --instance <名字> --root <root>`
+- 看实例：`blockpilot instances --root <root> --json`
+- 能不能跑：`blockpilot preflight <包或实例目录>`
+- 崩了：`blockpilot diag <日志> --json`
+- 启停模组：`blockpilot mods disable <文件名> --instance <名字> --root <root>`
+
+不确定用哪条先跑 `blockpilot --help`。命令都支持 `--json`，解析 JSON 不要抓屏。
+```
+
+支持技能的客户端（WorkBuddy、Trae）可以用更省事的方式：把 `skills/blockpilot-modpack/` 复制进客户端技能目录（WorkBuddy 为 `~/.workbuddy/skills/`），之后提到「整合包」「崩溃日志」会自动命中，不需要每次贴规则。
+
+三条经验，来自实际踩坑：
+
+- **`blockpilot` 必须在 PATH 里**。AI 跑一次 `blockpilot --help` 失败，就会转头自己写脚本——这是最常见的诱因。
+- **规则写在项目里，不写在全局**。全局规则容易被更具体的项目指令覆盖，而且换个项目就失效。
+- **规则里给的是「需求 → 命令」映射，不是「请使用 blockpilot」**。模型按映射走，比按意愿走可靠得多。
+
 ## DSH 插件（可选）
 
 `integrations/dsh-blockpilot` 是 DeepSeek Harness 的可选适配层，把预检、崩溃诊断、实例校验、日志、更新检查、实例列表、模组列表、部署、补装与新建实例暴露成 DSH 工具。需要工具级审批、后台任务，或宿主没有 shell 时才用；普通 CLI 与 MCP 不需要它。
