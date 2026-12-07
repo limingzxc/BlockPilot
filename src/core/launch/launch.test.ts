@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { collect } from '../events/operation.js'
 import type { LaunchEnv } from '../launch-env.js'
-import { resolveLayout } from '../layout.js'
+import { resolveAdoptedLayout, resolveLayout } from '../layout.js'
 import type { VersionJson } from '../version/types.js'
 import { expandArgs, substitute } from './command.js'
 import { detectEnv, rulesAllow } from './env.js'
@@ -176,6 +176,154 @@ test('缺失文件包含 client jar、libraries 与 assetIndex', () => {
   assert.ok(plan.missing.some((m) => m.endsWith('1.20.1.jar')))
   assert.ok(plan.missing.some((m) => m.includes('lib-1.jar')))
   assert.ok(plan.missing.some((m) => m.endsWith('5.json')))
+})
+
+/** 造一个空文件（连同父目录）。classpath 与缺失检查只看文件在不在。 */
+function touch(path: string): void {
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, '')
+}
+
+/** HMCL 写出来的 1.8.9 + Forge + OptiFine 版本 JSON 的关键形状（issue #24）。 */
+function legacyForgeVersion(): VersionJson {
+  return {
+    id: '1.8.9-forge1.8.9-11.15.1.2318',
+    type: 'release',
+    mainClass: 'net.minecraft.launchwrapper.Launch',
+    assets: '1.8',
+    inheritsFrom: '1.8.9',
+    libraries: [
+      { name: 'net.minecraftforge:forge:11.15.1.2318', url: 'https://example.com/' },
+      // 分类器是 installer，真正的 tweaker 在同目录的无分类器 jar 里
+      { name: 'optifine:OptiFine:1.8.9_HD_U_M6_pre2:installer', url: 'https://example.com/' },
+      // 纯 natives 条目：坐标里没有普通 jar
+      {
+        name: 'org.lwjgl.lwjgl:lwjgl-platform:2.9.4-nightly-20150209',
+        url: 'https://example.com/',
+      },
+      { name: 'net.java.jinput:jinput-platform:2.0.5', url: 'https://example.com/' },
+    ],
+    minecraftArguments: '--username ${auth_player_name} --version ${version_name}',
+  }
+}
+
+test('OptiFine 的 installer 分类器：优先用同目录的无分类器 jar（issue #24）', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bp-launch-optifine-'))
+  try {
+    const layout = resolveLayout(dir, 'test')
+    const optifineDir = join(layout.libraries, 'optifine', 'OptiFine', '1.8.9_HD_U_M6_pre2')
+    // 两个文件都在：installer 那个解不出 tweaker，必须挑无分类器的
+    touch(join(optifineDir, 'OptiFine-1.8.9_HD_U_M6_pre2-installer.jar'))
+    touch(join(optifineDir, 'OptiFine-1.8.9_HD_U_M6_pre2.jar'))
+
+    const plan = buildLaunchPlan({
+      java: 'java',
+      layout,
+      version: legacyForgeVersion(),
+      rootVersionId: '1.8.9',
+      env: win,
+      username: 'Steve',
+    })
+
+    const optifine = plan.classpath.filter((p) => p.includes('OptiFine'))
+    assert.deepEqual(
+      optifine.map((p) => basename(p)),
+      ['OptiFine-1.8.9_HD_U_M6_pre2.jar'],
+      'classpath 里只该有无分类器的那个',
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('纯 natives 条目（*-platform）不进 classpath，也不报成文件缺失（issue #24）', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bp-launch-natives-'))
+  try {
+    const layout = resolveLayout(dir, 'test')
+    touch(
+      join(
+        layout.libraries,
+        'net',
+        'minecraftforge',
+        'forge',
+        '11.15.1.2318',
+        'forge-11.15.1.2318.jar',
+      ),
+    )
+    touch(
+      join(
+        layout.libraries,
+        'optifine',
+        'OptiFine',
+        '1.8.9_HD_U_M6_pre2',
+        'OptiFine-1.8.9_HD_U_M6_pre2.jar',
+      ),
+    )
+    touch(layout.clientJar('1.8.9'))
+
+    const plan = buildLaunchPlan({
+      java: 'java',
+      layout,
+      version: legacyForgeVersion(),
+      rootVersionId: '1.8.9',
+      env: win,
+      username: 'Steve',
+    })
+
+    assert.ok(!plan.classpath.some((p) => p.includes('platform')), 'platform 条目不该进 classpath')
+    assert.deepEqual(plan.missing, [], '装齐了就不该报缺失')
+    assert.equal(plan.classpath.length, 3, 'forge + optifine + client jar')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('launch --dir：从被接管目录自己的 versions/ 读版本 JSON（issue #24）', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'bp-launch-adopt-root-'))
+  const gameDir = mkdtempSync(join(tmpdir(), 'bp-launch-adopt-mc-'))
+  try {
+    // 不带 inheritsFrom：这条用例只证明「版本 JSON 与库都从被接管目录读」，
+    // 父版本合并另有测试；带上它会去联网取 1.8.9 的原版 JSON
+    const version = { ...legacyForgeVersion(), inheritsFrom: undefined }
+    mkdirSync(join(gameDir, 'versions', version.id), { recursive: true })
+    const layout = resolveAdoptedLayout(root, gameDir)
+    mkdirSync(dirname(layout.versionJson(version.id)), { recursive: true })
+    writeFileSync(layout.versionJson(version.id), JSON.stringify(version))
+    touch(
+      join(
+        layout.libraries,
+        'net',
+        'minecraftforge',
+        'forge',
+        '11.15.1.2318',
+        'forge-11.15.1.2318.jar',
+      ),
+    )
+    touch(
+      join(
+        layout.libraries,
+        'optifine',
+        'OptiFine',
+        '1.8.9_HD_U_M6_pre2',
+        'OptiFine-1.8.9_HD_U_M6_pre2.jar',
+      ),
+    )
+    touch(layout.clientJar(version.id))
+
+    const plan = await collect(
+      createLaunchPlan({ versionId: version.id, layout, java: 'java', mirror: false }),
+    )
+
+    assert.equal(plan.mainClass, 'net.minecraft.launchwrapper.Launch')
+    assert.ok(
+      plan.classpath.every((p) => p.startsWith(gameDir)),
+      'classpath 指向被接管的目录',
+    )
+    assert.deepEqual(plan.missing, [])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+    rmSync(gameDir, { recursive: true, force: true })
+  }
 })
 
 test('detectEnv 产出合法的 os/arch', () => {

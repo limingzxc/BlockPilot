@@ -15,7 +15,7 @@ commands/<name>.ts   具体命令：声明 + handler
         ├─> output/          ansi（颜色/字节）、stream（--events 协议）、progress（TTY 进度）
         ├─> render/          纯渲染：core 类型 + ansi，不碰消费器与命令声明
         ├─> shared/          args（位置参数/数值校验）、errors（UsageError）
-        └─> use-cases/       auth（账号解析/登录/离线名）、java（挑 Java）、loader（加载器装配）、instance（实例配置）、deploy（deploy 装配）
+        └─> use-cases/       auth（账号解析/登录/离线名）、java（挑 Java）、loader（加载器装配）、instance（实例配置）、launch-target（启动目标：实例还是 --dir）、deploy（deploy 装配）
 
 main.ts              全局 flag（--proxy / --events）+ 分发 + 致命错误映射
 registry.ts          全仓唯一知道所有命令的地方
@@ -60,9 +60,10 @@ index.ts             仅入口守卫：判断是否被直接执行
 | 诊断输入边界 | `src/core/diagnostics/input.ts`（扩展名 / 20 MB / allowedRoots / realpath）；MCP 与 DSH 只做接线与错误翻译，不要各写一份。见 ADR-0053 |
 | 下载请求边界 | `src/core/download/downloader.ts` 的 `assertSafeDownloadUrl` + `resolveRedirectTarget`；重定向必须逐跳校验，不要改回 `redirect: 'follow'`。见 ADR-0052 |
 | 下载续传 | `downloader.ts` 的 `acquirePart`（`.part.lock` 仲裁）+ `fetchToFile` 的 `resumeFrom`。片段固定 `.part`、失败保留、坏字节删掉；哈希必须覆盖整份文件。见 ADR-0056 |
-| 预检规则 | `src/core/preflight/`：`check.ts`（Java/内存）、`local.ts`（本地依赖/重复/加载器/breaks）、`assets.ts`、`closure-findings.ts`（依赖闭包 → Finding）、`report.ts`（checker 集合、stats 与 verdict 只在这） |
+| 预检规则 | `src/core/preflight/`：`check.ts`（Java/内存）、`local.ts`（本地依赖/重复/加载器/breaks）、`assets.ts`、`closure-findings.ts`（依赖闭包 → Finding）、`report.ts`（checker 集合、stats 与 verdict 只在这）。`--game-version` 是覆盖身份的唯一入口，走 `createPreflight({ gameVersion })` → `scanInstanceDir({ gameVersion })` |
 | 模组元数据格式 | `src/core/modmeta/read.ts`（候选顺序、jar-in-jar、损坏判定）+ `parsers.ts` 注册表；每种格式一个解析器：`fabric.ts`、`quilt.ts`、`mcmod.ts`、`forge-toml.ts`，共享的 JSON 宽松解析与依赖归一化在 `json.ts` / `deps.ts` |
-| 实例身份 | `src/core/instance/identity.ts`（`mmc-pack.json` 的读写、Loader↔uid 表）、`scan.ts` 的读取点、`setup/*` 的写入点 |
+| 实例身份 | `src/core/instance/identity.ts`（`mmc-pack.json` 的读写、Loader↔uid 表、**`versions/<id>/<id>.json` 回退**）、`scan.ts` 的读取点、`setup/*` 的写入点。改身份探测必须同时跑 `instance/identity.test.ts` 与 `preflight/index.test.ts`（issue #23） |
+| 接管外部实例 | `src/core/layout.ts` 的 `resolveAdoptedLayout`（共享资源在用户目录里，`root` 不变）、`src/cli/use-cases/launch-target.ts`（`launch` / `run` 共用的目标解析）、`launch/command.ts` 的 `classpathEntry`（`installer` 分类器回退）与 `isNativeLibrary`（纯 natives 条目）。见 ADR-0057；`config` / `verify` / `update` **不**支持接管目录 |
 | 新增 E2E | `scripts/e2e.ts` + `docs/testing/real-tests.md`（`scripts/real-tests.test.ts` 校验集合一致） |
 | 新增公共 API | `src/index.ts` + `scripts/entry-smoke.mjs` 的必需导出列表；`npm run build && npm run smoke:entry`。清单是手工维护的，`src/index.test.ts` 会扫 `integrations/dsh-blockpilot/src/` 的**值** import，插件用到的符号漏登记就红 |
 | 内容源装配 | `src/assembly.ts` 的 `createContentSources`：CLI 与 MCP 都从这里拿 Modrinth / CurseForge 实现；不要在命令或 MCP 里直接 new。`--china` / `--no-cf-mirror` 的解释也只在这里 |

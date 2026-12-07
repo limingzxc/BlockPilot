@@ -30,8 +30,11 @@ export function cloneInstance(
   return createClone({ root: ctx.root, from, to })
 }
 
-export function instanceConfig(ctx: CommandContext): ReturnType<typeof readConfig> {
-  return readConfig(ctx.layout.gameDir)
+export function instanceConfig(
+  ctx: CommandContext,
+  gameDir = ctx.layout.gameDir,
+): ReturnType<typeof readConfig> {
+  return readConfig(gameDir)
 }
 
 /** 全部实例的摘要。只读、离线，不读 jar。 */

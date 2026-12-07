@@ -1,13 +1,13 @@
 import { existsSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 
 import { BlockPilotError } from './errors.js'
 
 /** 根目录本身不可用（是文件、或是个打不开的路径）。CLI 直接渲染这句话。 */
 export class LayoutError extends BlockPilotError {
-  constructor(message: string) {
-    super('LAYOUT_INVALID', message)
+  constructor(message: string, hint?: string) {
+    super('LAYOUT_INVALID', message, { ...(hint === undefined ? {} : { hint }) })
     this.name = 'LayoutError'
   }
 }
@@ -111,4 +111,80 @@ export function defaultRoot(platform: NodeJS.Platform = process.platform): strin
   const xdg = process.env.XDG_DATA_HOME
   if (xdg !== undefined && xdg !== '') return join(xdg, 'blockpilot')
   return join(homedir(), '.local', 'share', 'blockpilot')
+}
+
+/** natives 目录在原生 `.minecraft` 里的常见命名，按平台挑（见下面的探测）。 */
+const NATIVES_TAGS: Readonly<Record<string, readonly string[]>> = {
+  win32: ['windows', 'windows-x86_64'],
+  darwin: ['macos', 'osx'],
+  linux: ['linux'],
+}
+
+/**
+ * 接管一个**已有**目录（官方启动器 / HMCL / 手工搭的 `.minecraft`）时的布局。
+ *
+ * 与 `resolveLayout` 的唯一区别是「共享资源在哪」：这些目录的 `libraries`、
+ * `assets`、`versions` 就在它自己里面，不在 `<root>` 下；把整个目录搬进
+ * `<root>/instances/` 要复制好几 GB（issue #24）。
+ *
+ * `root` 仍指 BlockPilot 的数据根：账号存档、下载缓存、自动装的 Java 都在那儿，
+ * 不该写进用户的游戏目录。`gameDir` 是用户自己的目录，我们只读不搬。
+ *
+ * natives 的落点靠探测：官方启动器解到 `versions/<id>/natives`，HMCL 与
+ * 一些 installer 用 `natives-windows` / `natives-windows-x86_64`。探测不到时
+ * 退回官方布局的路径——`launch` 只把它拼进 `-Djava.library.path`，不存在也只是
+ * 加载不到原生库，不会写坏别的东西。
+ */
+export function resolveAdoptedLayout(
+  root: string,
+  gameDir: string,
+  platform: NodeJS.Platform = process.platform,
+): Layout {
+  const base = resolve(gameDir)
+  if (!existsSync(base)) throw new LayoutError(`实例目录不存在：${base}`)
+  let isDir = true
+  try {
+    isDir = statSync(base).isDirectory()
+  } catch {
+    isDir = true // 权限问题交给后续步骤报，别在这里掩盖真实原因
+  }
+  if (!isDir) throw new LayoutError(`--dir 要一个目录，收到文件：${base}`)
+  /**
+   * 没有 `versions/` 的目录接不了：启动要读版本 JSON，classpath 要 libraries。
+   * 最常见的两种误用要分开说——BlockPilot 自己的实例在 `<root>/instances/` 下，
+   * 用 `--instance`；Prism/MultiMC 实例的共享资源在**上层**目录，用 `--root`。
+   */
+  if (!existsSync(join(base, 'versions'))) {
+    throw new LayoutError(
+      `这个目录里没有 versions/，不是自带资源的实例目录：${base}`,
+      'BlockPilot 实例用 --instance；Prism/MultiMC 实例的 libraries/versions 在上层，用 --root 指过去',
+    )
+  }
+
+  const tags = NATIVES_TAGS[platform] ?? []
+  const nativesFor = (versionId: string): string => {
+    const versionDir = join(base, 'versions', versionId)
+    for (const tag of tags) {
+      const candidate = join(versionDir, `natives-${tag}`)
+      if (existsSync(candidate)) return candidate
+    }
+    const plain = join(versionDir, 'natives')
+    if (existsSync(plain)) return plain
+    // 都没有时给官方布局的路径：launch 只把它拼进 java.library.path
+    return plain
+  }
+
+  return {
+    root: resolve(root),
+    instanceId: basename(base),
+    gameDir: base,
+    libraries: join(base, 'libraries'),
+    assets: join(base, 'assets'),
+    versions: join(base, 'versions'),
+    mods: join(base, 'mods'),
+    nativesDir: nativesFor,
+    clientJar: (versionId) => join(base, 'versions', versionId, `${versionId}.jar`),
+    assetIndex: (indexId) => join(base, 'assets', 'indexes', `${indexId}.json`),
+    versionJson: (versionId) => join(base, 'versions', versionId, `${versionId}.json`),
+  }
 }

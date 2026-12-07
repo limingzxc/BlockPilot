@@ -65,10 +65,11 @@ npm i -g ./blockpilot-<package.json 里的 version>.tgz
 ## 4. 自检
 
 ```bash
+blockpilot --version
 blockpilot --help
 ```
 
-- 退出码 `0` 即安装成功。CLI 没有 `--version`，版本从 `npm ls -g blockpilot` 或 `package.json` 读取后告诉用户。
+- `--version` 打印裸版本号（如 `0.4.0`），退出码 `0` 即安装成功。把这个号告诉用户，不用再翻 `package.json`。
 - 找不到命令时是 PATH 问题：让用户重开终端，或给出 `npm prefix -g` 下 bin 的绝对路径；不要为此改动系统 PATH 或 shell profile。
 - 之后需要 Java 时：`blockpilot java --root <root>` 查看本机可用版本，`blockpilot java install <major> --root <root>` 下载到 `<root>/java`。
 
@@ -80,21 +81,48 @@ npm 包里带两个技能：本文（安装）与 `blockpilot-modpack`（日常�
 
 ## 6. 输出 MCP 配置（仅在用户需要时）
 
-BlockPilot 的 MCP 提供三个只读工具：`preflight_modpack`、`diagnose_crash`、`list_instances`。把 `dist/mcp/server.js` 的绝对路径填进片段；npm 全局安装用 `<npm root -g>` 拼，源码方式用仓库路径：
+BlockPilot 的 MCP 提供三个只读工具：`preflight_modpack`、`diagnose_crash`、`list_instances`。
+
+**先取两个绝对路径**，不要只写 `node`：
+
+```bash
+npm root -g          # → <npm root -g>，拼 <npm root -g>/blockpilot/dist/mcp/server.js
+npm prefix -g        # → node.exe 通常在同级的 bin 下；不确定就用 `node -e "console.log(process.execPath)"`
+```
+
+源码方式则用仓库路径 `dist/mcp/server.js`。
 
 ```json
 {
   "mcpServers": {
     "blockpilot": {
-      "command": "node",
-      "args": ["<绝对路径>/dist/mcp/server.js"]
+      "command": "<node 的绝对路径>",
+      "args": ["<npm root -g>/blockpilot/dist/mcp/server.js"]
     }
   }
 }
 ```
 
+`command` 写绝对路径的原因：MCP 宿主起子进程时的 PATH 不一定包含 node 所在目录，终端里 `node --version` 正常、换成 `"command": "node"` 却报找不到可执行文件（issue #25）。
+
+写完之后**必须做这两步，缺一步列表里都不会出现 blockpilot**：
+
+1. **完全退出客户端再启动**。MCP 服务器列表在启动时构建，运行中改 `mcp.json` 不会被感知。
+2. 重启后打开「连接器 → 自定义连接器 → MCP 服务管理」，对 `blockpilot` 点 **「信任」**。新服务器默认未信任，未信任的不会加载。
+
+入口位置容易找错：主连接器列表只显示市场连接器，自定义 MCP 在右上角的「自定义连接器」里。
+
+**自检（不依赖客户端，先把「配置对不对」和「客户端认不认」分开）**：把一条 `initialize` 请求喂给服务，能回 `serverInfo` 就说明配置与路径都对。
+
+```bash
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"probe","version":"0"}}}' \
+  | "<node 的绝对路径>" "<npm root -g>/blockpilot/dist/mcp/server.js"
+```
+
+- 回 `"serverInfo":{"name":"blockpilot","version":"…"}` → 配置没问题，列表里没有就是没重启或没点信任。
+- 没回 → 路径或 node 版本的问题，先修这个，别去动客户端。
 - 当前没有 `blockpilot mcp` 子命令，不要臆造。
-- 写入客户端配置前先确认目标文件路径；用户只要求安装时，打印片段即可。
+- 用户只要求安装时，打印片段即可，不要擅自改客户端配置。
 
 ## 边界
 

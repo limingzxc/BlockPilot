@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { MARKER_FILE, readInstanceIdentity, writeInstanceIdentity } from './identity.js'
+import {
+  detectVersionIdentity,
+  MARKER_FILE,
+  readInstanceIdentity,
+  writeInstanceIdentity,
+} from './identity.js'
 
 function withTemp(fn: (dir: string) => void): void {
   const dir = mkdtempSync(join(tmpdir(), 'bp-identity-'))
@@ -13,6 +18,13 @@ function withTemp(fn: (dir: string) => void): void {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+}
+
+/** 按官方启动器 / HMCL 的布局造一个版本目录。 */
+function writeVersion(baseDir: string, versionId: string, json: Record<string, unknown>): void {
+  const dir = join(baseDir, 'versions', versionId)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, `${versionId}.json`), JSON.stringify({ id: versionId, ...json }))
 }
 
 function read(dir: string): { components?: { uid?: string; version?: string }[] } {
@@ -107,5 +119,84 @@ test('读回身份：MC 版本与加载器来自同一份文件', () => {
 test('没有标记文件时返回空身份，不抛错', () => {
   withTemp((dir) => {
     assert.deepEqual(readInstanceIdentity(dir), {})
+  })
+})
+
+test('没有 mmc-pack.json：从 versions/<id>/<id>.json 认出 MC 版本（issue #23）', () => {
+  withTemp((dir) => {
+    writeVersion(dir, '1.8.9', { type: 'release', mainClass: 'net.minecraft.client.main.Main' })
+    assert.deepEqual(readInstanceIdentity(dir), { gameVersion: '1.8.9' })
+  })
+})
+
+test('版本 JSON 的 libraries 里认出 Forge 与它的版本', () => {
+  withTemp((dir) => {
+    writeVersion(dir, '1.8.9-forge1.8.9-11.15.1.2318', {
+      inheritsFrom: '1.8.9',
+      mainClass: 'net.minecraft.launchwrapper.Launch',
+      libraries: [{ name: 'net.minecraftforge:forge:11.15.1.2318' }],
+    })
+    assert.deepEqual(readInstanceIdentity(dir), {
+      // MC 版本取 inheritsFrom：目录名里的 forge 后缀不是版本号
+      gameVersion: '1.8.9',
+      loader: { kind: 'forge', version: '11.15.1.2318' },
+    })
+  })
+})
+
+test('目标给的是 .minecraft 的父目录时也认得出', () => {
+  withTemp((dir) => {
+    writeVersion(join(dir, '.minecraft'), '1.20.1', { type: 'release' })
+    assert.deepEqual(readInstanceIdentity(dir), { gameVersion: '1.20.1' })
+  })
+})
+
+test('多个版本：带加载器的那份胜出，原版只是它的 inheritsFrom', () => {
+  withTemp((dir) => {
+    writeVersion(dir, '1.21.1', { type: 'release' })
+    writeVersion(dir, '1.21.1-fabric0.16.9', {
+      inheritsFrom: '1.21.1',
+      libraries: [{ name: 'net.fabricmc:fabric-loader:0.16.9' }],
+    })
+    assert.deepEqual(readInstanceIdentity(dir), {
+      gameVersion: '1.21.1',
+      loader: { kind: 'fabric', version: '0.16.9' },
+    })
+  })
+})
+
+test('mmc-pack.json 优先于版本目录，不会被版本 JSON 覆盖', () => {
+  withTemp((dir) => {
+    writeInstanceIdentity(dir, {
+      gameVersion: '1.20.1',
+      loader: { kind: 'neoforge', version: '21.1.264' },
+    })
+    writeVersion(dir, '1.8.9', { type: 'release' })
+    assert.deepEqual(readInstanceIdentity(dir), {
+      gameVersion: '1.20.1',
+      loader: { kind: 'neoforge', version: '21.1.264' },
+    })
+  })
+})
+
+test('版本目录里的坏 JSON 不影响其它候选', () => {
+  withTemp((dir) => {
+    const broken = join(dir, 'versions', 'broken')
+    mkdirSync(broken, { recursive: true })
+    writeFileSync(join(broken, 'broken.json'), '{ 不是 json')
+    writeVersion(dir, '1.12.2', { type: 'release' })
+    assert.deepEqual(readInstanceIdentity(dir), { gameVersion: '1.12.2' })
+  })
+})
+
+test('detectVersionIdentity 带出版本目录名，launch/run 要用它', () => {
+  withTemp((dir) => {
+    writeVersion(dir, '1.8.9-forge1.8.9-11.15.1.2318', {
+      inheritsFrom: '1.8.9',
+      libraries: [{ name: 'net.minecraftforge:forge:11.15.1.2318' }],
+    })
+    const detected = detectVersionIdentity(dir)
+    assert.equal(detected.versionId, '1.8.9-forge1.8.9-11.15.1.2318')
+    assert.equal(detected.gameVersion, '1.8.9')
   })
 })

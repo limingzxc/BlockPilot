@@ -1579,6 +1579,29 @@ const CASES: readonly CaseDef[] = [
   },
 
   {
+    id: 'E2E-037',
+    title: '版本查询与子命令帮助：--version 打裸版本号，<cmd> --help 打自己的参数',
+    tier: 0,
+    async run(ctx) {
+      for (const flag of ['--version', '-v']) {
+        const r = await ctx.cli([flag], { offline: true })
+        assertCode(r, 0, flag)
+        const version = r.stdout.trim()
+        assert(
+          /^\d+\.\d+\.\d+/.test(version),
+          `${flag} 应打印裸版本号（便于 $(blockpilot --version) 取用），实际 ${JSON.stringify(version)}`,
+        )
+      }
+
+      const help = await ctx.cli(['preflight', '--help'], { offline: true })
+      assertCode(help, 0, 'preflight --help')
+      assertText(help, 'blockpilot preflight', '应含该命令自己的用法行')
+      assertText(help, '--game-version', '子命令帮助应列出它自己的参数')
+      assertNoText(help, 'blockpilot deploy', '子命令帮助不该退回全局总览')
+    },
+  },
+
+  {
     id: 'E2E-019',
     title: '--events：ndjson 事件流与最终退出码',
     tier: 0,

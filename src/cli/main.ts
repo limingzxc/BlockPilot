@@ -8,9 +8,10 @@ import { NetworkError } from '../core/http.js'
 import { LayoutError } from '../core/layout.js'
 import { applyProxy } from '../core/proxy.js'
 import { VersionNotFoundError } from '../core/version/fetch.js'
+import { VERSION } from '../core/version-info.js'
 import { createContext } from './command/context.js'
 import { validateFlags } from './command/flags.js'
-import { usageText } from './command/usage.js'
+import { commandUsageText, usageText } from './command/usage.js'
 import { createInterrupt } from './consume/index.js'
 import { C } from './output/ansi.js'
 import { emitExit, emitFailed, isEventStream, say, setEventStream } from './output/stream.js'
@@ -57,6 +58,20 @@ function takeEventFlag(argv: string[]): void {
 export async function main(): Promise<number> {
   const argv = process.argv.slice(2)
   takeEventFlag(argv)
+
+  /**
+   * `--version` / `-v`：只打印裸版本号。
+   *
+   * 裸号（不带 `BlockPilot v` 前缀）是为了 `V=$(blockpilot --version)` 能直接用；
+   * 而且要在应用代理之前返回——查个版本不该先多打一行「走代理」。
+   * 版本号来自 `core/version-info.ts`，`tsc` 已经把它编进产物，
+   * 运行时不读 `package.json`（全局安装下相对路径不一定稳）。
+   */
+  if (argv[0] === '--version' || argv[0] === '-v' || argv[0] === '-V') {
+    process.stdout.write(`${VERSION}\n`)
+    return 0
+  }
+
   // 代理要在任何 fetch 之前应用。取不到 --proxy 时也试环境变量
   const proxyArg = takeProxyArg(argv)
   let proxy: string | undefined
@@ -83,9 +98,13 @@ export async function main(): Promise<number> {
   }
 
   const args = argv.slice(1)
-  // `--help` 任何命令都该能问，且不参与位置参数校验
+  // 子命令的 `--help` 打它自己的帮助：通用 flag 只列名字，专属 flag 逐个解释。
+  // 以前这里打全局总览，用户查不到「这条命令到底认哪些参数」。
+  const commandUsage = (): void => {
+    say(`${commandUsageText(command)}\n`)
+  }
   if (args.includes('--help') || args.includes('-h')) {
-    usage()
+    commandUsage()
     return 0
   }
 
@@ -96,7 +115,7 @@ export async function main(): Promise<number> {
     process.stderr.write(
       `${C.dim}${name} 接受：${Object.keys(command.flags).join(' ')}${C.reset}\n`,
     )
-    process.stderr.write(`${C.dim}完整用法：blockpilot --help${C.reset}\n`)
+    process.stderr.write(`${C.dim}完整用法：blockpilot ${name} --help${C.reset}\n`)
     return 1
   }
 
@@ -105,7 +124,7 @@ export async function main(): Promise<number> {
       argv: args,
       flags: command.flags,
       signal: createInterrupt().signal,
-      usage,
+      usage: commandUsage,
       ...(proxy === undefined ? {} : { proxy }),
     }),
   )
@@ -134,6 +153,8 @@ export function reportFatal(err: unknown): void {
   }
   if (err instanceof LayoutError) {
     process.stderr.write(`${C.red}${err.message}${C.reset}\n`)
+    // 布局类错误的 hint 是「该换哪个参数」——`--dir` 指错目录时全靠这一行
+    if (err.hint !== undefined) process.stderr.write(`${C.dim}${err.hint}${C.reset}\n`)
     process.exitCode = 1
     return
   }

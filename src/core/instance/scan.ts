@@ -22,10 +22,18 @@ export interface ScanResult {
 
 export interface ScanOptions {
   /**
+   * 显式指定的 MC 版本，优先级最高。
+   *
+   * `preflight --game-version` 用它：目录里认不出身份（或认错了）时，
+   * 用户说的算，而不是继续报 `UNKNOWN_GAME_VERSION`。
+   */
+  readonly gameVersion?: string
+  /**
    * 目录里没有身份标记时的兜底。
    *
    * 可选：调用方通常不该先知道要扫描出来的身份——`readInstanceIdentity` 会读
-   * `mmc-pack.json`；只有 deploy 这种「刚按包写进去」的场景才需要兜底。
+   * `mmc-pack.json` 与 `versions/<id>/<id>.json`；只有 deploy 这种「刚按包写进去」
+   * 的场景才需要兜底。
    */
   readonly fallbackGameVersion?: string
   readonly fallbackLoader?: LoaderRef
@@ -39,7 +47,8 @@ function isLegacyMinecraft(gameVersion: string): boolean {
 
 export function scanInstanceDir(dir: string, opts: ScanOptions = {}): ScanResult {
   const identity = readInstanceIdentity(dir)
-  const gameVersion = identity.gameVersion ?? opts.fallbackGameVersion ?? 'unknown'
+  const gameVersion =
+    opts.gameVersion ?? identity.gameVersion ?? opts.fallbackGameVersion ?? 'unknown'
   const loader = identity.loader ??
     opts.fallbackLoader ?? { kind: 'vanilla' as const, version: 'unknown' }
   const legacy = isLegacyMinecraft(gameVersion)

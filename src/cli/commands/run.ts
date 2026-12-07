@@ -11,18 +11,24 @@ import { say } from '../output/stream.js'
 import { assetsIncompleteHint } from '../render/assets.js'
 import { renderAuthFailure, renderAuthNotice, renderOfflineNameWarning } from '../render/auth.js'
 import { renderJavaFailure } from '../render/java.js'
-import { parseMemoryArg, parseStopArg, positional } from '../shared/args.js'
+import { parseMemoryArg, parseStopArg } from '../shared/args.js'
 import { resolveAuth } from '../use-cases/auth.js'
 import { instanceConfig } from '../use-cases/instance.js'
 import { pickJava } from '../use-cases/java.js'
+import { launchTarget } from '../use-cases/launch-target.js'
 
 export const cmdRun = defineCommand({
   name: 'run',
-  positional: '<version>',
+  positional: '[version]',
   summary: '真的启动游戏，转发日志并落盘到 <实例>/logs/',
   flags: {
     '--root': ROOT,
     '--instance': INSTANCE,
+    '--dir': {
+      takesValue: true,
+      value: '<dir>',
+      help: '直接接管一个已有实例目录（官方启动器 / HMCL 的 .minecraft），不搬文件',
+    },
     '--quiet': '只显示 ERROR 级日志',
     '--stop': { takesValue: true, value: '<秒>', help: '到时自动结束（测试用）' },
     '--java': { takesValue: true, value: '<path>', help: '用哪个 java；缺省自动挑' },
@@ -36,20 +42,28 @@ export const cmdRun = defineCommand({
     '--offline': '强制离线模式，不读账号存档',
     '--china': CHINA,
   },
+  notes: ['给 --dir 时可以省略版本 id：从目录的 versions/ 里挑带加载器的那个'],
   run: runGame,
 })
 
 export async function runGame(ctx: CommandContext): Promise<number> {
-  const versionId = positional(ctx)
+  const target = launchTarget(ctx)
+  const { layout, versionId } = target
   if (versionId === undefined) {
-    ctx.usage()
+    if (target.dir === undefined) {
+      ctx.usage()
+    } else {
+      process.stderr.write(`${C.red}目录里找不到版本${C.reset}：${target.dir}\n`)
+      process.stderr.write(
+        `${C.dim}用 blockpilot run <版本 id> --dir ${target.dir} 显式指定${C.reset}\n`,
+      )
+    }
     return 1
   }
-  const layout = ctx.layout
   const root = layout.root
   const quiet = ctx.has('--quiet')
   const autoStopSeconds = parseStopArg(ctx.value('--stop'))
-  const config = instanceConfig(ctx)
+  const config = instanceConfig(ctx, layout.gameDir)
 
   // 参数校验放在所有 I/O 之前：--memory 写错时不该先去探测 Java、解析版本，
   // 让用户等几秒才看到「其实是你参数写错了」

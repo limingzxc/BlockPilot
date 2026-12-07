@@ -102,6 +102,7 @@ const USE_CASE_FANOUT: Readonly<Record<string, number>> = {
   'deploy.ts': 12,
   'instance.ts': 8,
   'java.ts': 2,
+  'launch-target.ts': 4,
   'loader.ts': 5,
   'mods.ts': 2,
 }

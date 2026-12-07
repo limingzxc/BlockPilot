@@ -128,6 +128,7 @@ node dist/cli/index.js java install 21 --root fixtures/mcroot
 | E2E-016 | hs_err | 只有 `hs_err_pid*.log` 时→2；`format=hs-err`；`primary.kind=graphics` |
 | E2E-017 | 实例配置 | `config` 写入→读取一致；`--unset memory` 只删内存；非法值→1 `BAD_MEMORY` |
 | E2E-018 | 账号存档 | 空存档→0；形状不完整的条目被过滤；`--remove` 按名字（大小写不敏感）；不存在→1 |
+| E2E-037 | 版本与子命令帮助 | `--version` / `-v`→0 且 stdout 是裸版本号；`preflight --help`→0，含 `--game-version` 且不是全局总览 |
 | E2E-019 | `--events` | stdout 全是 JSON 行；含 `schemaVersion=1`；最后 `type=exit, code=2`；无 ANSI |
 | E2E-020 | `config --jvm-args` 进启动命令 | 写入后 `launch` 输出含 `--add-opens` 与完整值，同时保留 `-Xmx2048M` |
 | E2E-021 | `install --events` | stdout 全是 JSON；只有一个 `exit` 且在最后；无 ANSI |

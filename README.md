@@ -104,8 +104,8 @@ blockpilot --help   # 退出码 0 即可用
 | `mods` | 列出模组；`mods enable` / `mods disable <name...>` 启停 |
 | `delete <实例>` | 删除实例目录；必须 `--yes`，不进 MCP / DSH |
 | `clone <from> <to>` | 复制一个实例；跳过 saves / logs / crash-reports / natives |
-| `run <版本 id>` | 启动游戏 |
-| `launch <版本 id>` | 只打印启动命令 |
+| `run [版本 id]` | 启动游戏；`--dir` 可直接接管已有的 `.minecraft`（官方启动器 / HMCL） |
+| `launch [版本 id]` | 只打印启动命令；`--dir` 同上 |
 | `preflight <包或目录>` | 检查能否运行 |
 | `install <包>` | 生成并执行补装计划 |
 | `setup <mc>` | 安装原版 |
@@ -125,9 +125,11 @@ blockpilot --help   # 退出码 0 即可用
 | 开关 | 作用 |
 |---|---|
 | `--root` | 数据目录，实例、资源与 Java 都装在这个根下 |
+| `--dir` | `launch` / `run` 直接接管一个已有实例目录，不搬文件 |
 | `--china` | 优先用国内镜像，失败自动回退官方源 |
 | `--proxy` | 走指定代理下载 |
 | `--memory` | 启动内存，单位 MB（512–65536） |
+| `-v, --version` | 打印版本号（裸版本号，便于脚本取用） |
 
 `deploy` 另有两个：`--allow-host` 允许从额外的域名下载（整合包写了不常见的主机时用），`--overwrite-overrides` 重装时覆盖你改过的配置文件（默认跳过，保留你的改动）。
 

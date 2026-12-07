@@ -210,7 +210,9 @@ export function checkLocalInstance(
       severity: 'warning',
       code: 'UNKNOWN_GAME_VERSION',
       message: '目录里没有版本信息，无法校验 MC 版本与 Java',
-      hint: 'Prism/MultiMC 实例的 mmc-pack.json 可提供；否则需要显式指定',
+      hint:
+        'Prism/MultiMC 实例看 mmc-pack.json，官方启动器 / HMCL 看 versions/<id>/<id>.json；' +
+        '两处都没有时用 `blockpilot preflight <目录> --game-version <版本>` 显式指定',
     })
   }
 

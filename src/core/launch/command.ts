@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { LaunchEnv } from '../launch-env.js'
 import { mavenCoordToPath } from '../version/maven.js'
@@ -48,13 +49,29 @@ export function libraryPath(lib: Library): string | null {
 /**
  * 判断一个 library 是「要进 classpath 的普通 jar」还是「要解压的原生库」。
  *
- * 两种时代两种写法：
+ * 三种时代三种写法：
  * - 1.12 及更早：`"natives": { "windows": "natives-windows" }` + downloads.classifiers
  * - 1.19+：classifier 直接写在 name 里，如 `org.lwjgl:lwjgl:3.3.1:natives-windows`
+ * - 第三方启动器（HMCL 等）写的版本 JSON 会省掉 `natives` 声明，只留 classifiers
+ *   或 `*-platform` 坐标。按 maven 坐标拼出来的路径根本不存在，混进 classpath
+ *   就是四条「文件缺失」，看起来像环境坏了（issue #24）。
  */
 function isNativeLibrary(lib: Library): boolean {
   if (lib.natives !== undefined) return true
-  return /:natives-/.test(lib.name)
+  if (/:natives-/.test(lib.name)) return true
+  if (lib.downloads?.artifact !== undefined) return false
+  // 没有普通 artifact 但有 classifiers：classpath 用不了，只有原生库是这种形状
+  if (lib.downloads?.classifiers !== undefined) return true
+  // `lwjgl-platform` / `jinput-platform` / `twitch-*-platform`：坐标里就没有普通 jar
+  return /-(external-)?platform$/.test(artifactOf(lib.name))
+}
+
+function artifactOf(name: string): string {
+  return name.split(':')[1] ?? ''
+}
+
+function classifierOf(name: string): string | undefined {
+  return name.split(':')[3]
 }
 
 /**
@@ -95,6 +112,27 @@ export function usesOwnClasspath(version: VersionJson): boolean {
   return jvm.some((a) => typeof a === 'string' && a.includes('-DignoreList'))
 }
 
+/**
+ * 库在 classpath 里的绝对路径。
+ *
+ * OptiFine 的老写法把分类器写成 `installer`：
+ * `optifine:OptiFine:1.8.9_HD_U_M6_pre2:installer`。按 maven 约定拼出来是
+ * `OptiFine-…-installer.jar`，而真正的 tweaker 在**同目录的无分类器 jar** 里；
+ * 放进 classpath 的那个解不出 `optifine.OptiFineForgeTweaker`，启动直接
+ * `ClassNotFoundException`（issue #24）。所以 installer 分类器先找无分类器文件。
+ */
+function classpathEntry(lib: Library, librariesDir: string): string | null {
+  const path = libraryPath(lib)
+  if (path === null) return null
+  const full = join(librariesDir, ...path.split('/'))
+  if (classifierOf(lib.name) !== 'installer') return full
+
+  const plain = mavenCoordToPath(lib.name.split(':').slice(0, 3).join(':'))
+  if (plain === null) return full
+  const plainFull = join(librariesDir, ...plain.split('/'))
+  return existsSync(plainFull) ? plainFull : full
+}
+
 /** libraries 目录 +（可选的）client jar，按平台分隔符拼成 -cp 的值。 */
 export function buildClasspath(
   version: VersionJson,
@@ -104,9 +142,8 @@ export function buildClasspath(
 ): { readonly classpath: string; readonly entries: readonly string[] } {
   const { jars } = pickLibraries(version, env)
   const entries = jars
-    .map((lib) => libraryPath(lib))
+    .map((lib) => classpathEntry(lib, librariesDir))
     .filter((p): p is string => p !== null)
-    .map((p) => join(librariesDir, ...p.split('/')))
   if (clientJar !== null) entries.push(clientJar)
   return {
     classpath: entries.join(env.os === 'windows' ? ';' : ':'),

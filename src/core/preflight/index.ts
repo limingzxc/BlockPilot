@@ -41,6 +41,13 @@ export interface PreflightOptions {
   readonly host?: HostProfile
   /** 版本 JSON 的 Java 需求；缺省按 gameVersion 查表 */
   readonly javaMajor?: number
+  /**
+   * 显式指定的 MC 版本，覆盖目录里读出来的身份。
+   *
+   * 给的是「目录里认不出、或认错了」的那条退路：`UNKNOWN_GAME_VERSION` 以前
+   * 提示「需要显式指定」，但 CLI 里根本没有这个参数（issue #23）。
+   */
+  readonly gameVersion?: string
 }
 
 export function createPreflight(opts: PreflightOptions): Operation<PreflightReport> {
@@ -60,7 +67,9 @@ export function createPreflight(opts: PreflightOptions): Operation<PreflightRepo
      * 两边不可能再给出不同结论。
      */
     if (isDir) {
-      const scan = scanInstanceDir(opts.target)
+      const scan = scanInstanceDir(opts.target, {
+        ...(opts.gameVersion === undefined ? {} : { gameVersion: opts.gameVersion }),
+      })
       yield Op.log('info', 'instance.scanned', {
         dir: opts.target,
         gameVersion: scan.instance.gameVersion,

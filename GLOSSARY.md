@@ -8,8 +8,15 @@
 一个独立的游戏环境：MC 版本 + 加载器 + 模组集合 + 配置。对应磁盘上的一个目录。用 `Instance`，不用「游戏」「客户端」「配置」。
 
 **Instance identity（实例身份）**
-`<实例>/mmc-pack.json` 里的 MC 版本与 Loader。读写都走 `core/instance/identity.ts`：
-格式、Loader↔uid 表、合并规则只有一份。`scanInstanceDir` 通过它发现身份，不再要求调用方先告诉它。
+实例的 MC 版本与 Loader。两个来源，读都走 `core/instance/identity.ts`：`<实例>/mmc-pack.json`
+（Prism/MultiMC 与 BlockPilot 自己写的），以及官方启动器 / HMCL 的
+`<实例>/versions/<id>/<id>.json`。格式、Loader↔uid 表、合并规则只有一份。`scanInstanceDir`
+通过它发现身份，不再要求调用方先告诉它。
+
+**Adopted instance（接管实例）**
+不在 `<root>/instances/` 下、而是用户已有目录（官方启动器 / HMCL 的 `.minecraft`）的实例。
+`launch` / `run` 加 `--dir <目录>` 直接读它，**不复制文件**：`libraries` / `assets` /
+`versions` 都在那个目录里。用 `Adopted`，不用「导入」「迁移」——没有发生任何搬动。
 
 **Loader（加载器）**
 Fabric / Forge / NeoForge / Quilt 之一。用 `Loader`，不用「mod 加载器」「引擎」。
