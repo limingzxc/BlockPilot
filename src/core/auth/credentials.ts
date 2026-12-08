@@ -107,12 +107,14 @@ function linuxSecretService(): CredentialStore {
 }
 
 const DPAPI_ENCRYPT = `Add-Type -AssemblyName System.Security
+[Console]::InputEncoding = New-Object Text.UTF8Encoding($false)
 $plain = [Console]::In.ReadToEnd()
 $bytes = [Text.Encoding]::UTF8.GetBytes($plain)
 $enc = [Security.Cryptography.ProtectedData]::Protect($bytes, $null, 'CurrentUser')
 [Convert]::ToBase64String($enc)`
 
 const DPAPI_DECRYPT = `Add-Type -AssemblyName System.Security
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
 $b64 = [Console]::In.ReadToEnd().Trim()
 $enc = [Convert]::FromBase64String($b64)
 $bytes = [Security.Cryptography.ProtectedData]::Unprotect($enc, $null, 'CurrentUser')

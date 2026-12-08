@@ -23,7 +23,7 @@ Minecraft 相关操作一律调用 `blockpilot` CLI，不要写 node / python �
 | 新建干净实例（原版 + 加载器） | `blockpilot create <mc> --loader <fabric\|forge\|quilt\|neoforge> --instance <名字> --root <root>` |
 | 看有哪些实例 | `blockpilot instances --root <root> --json` |
 | 判断一个包/实例能不能跑 | `blockpilot preflight <包或实例目录>` |
-| 崩溃了 | `blockpilot diag <日志路径> --json` |
+| 崩溃了 | `blockpilot diag --file <日志路径> --json` |
 | 启停模组 | `blockpilot mods disable <文件名> --instance <名字> --root <root>` |
 | 列出模组 | `blockpilot mods --instance <名字> --root <root> --json` |
 | 核对已装文件 | `blockpilot verify --instance <名字> --root <root>` |
@@ -32,7 +32,7 @@ Minecraft 相关操作一律调用 `blockpilot` CLI，不要写 node / python �
 | 只打印启动命令 | `blockpilot launch <版本 id> --instance <名字> --root <root>` |
 
 - 不确定用哪条先跑 `blockpilot --help`。
-- 命令都支持 `--json`，解析 JSON，不要抓屏。
+- 结构化输出先查 `blockpilot <命令> --help`：支持 `--json` 时解析 JSON；启动命令等操作使用 `--events` 读取逐行 JSON 事件。
 - `--root` 确定后沿用，不要每条命令重新问。
 
 ## 判断结论

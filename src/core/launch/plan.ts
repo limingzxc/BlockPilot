@@ -1,5 +1,5 @@
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readdirSync } from 'node:fs'
+import { basename, join } from 'node:path'
 import type { AssetsProbe } from '../assets/index.js'
 import { probeAssetObjects } from '../assets/index.js'
 import type { AuthAccount } from '../auth/types.js'
@@ -11,6 +11,7 @@ import { VERSION } from '../version-info.js'
 import {
   buildClasspath,
   expandArgs,
+  pickLibraries,
   splitLegacyArgs,
   substitute,
   usesOwnClasspath,
@@ -50,7 +51,7 @@ export interface LaunchPlan {
   readonly args: readonly string[]
   readonly cwd: string
   readonly classpath: readonly string[]
-  /** 命令里引用到、但磁盘上不存在的文件。非空就说明还没装好 */
+  /** 缺失的文件或原生库目录。非空就说明还没装好 */
   readonly missing: readonly string[]
   /**
    * assets 抽查结果。`null` 表示没有 index（老版本或不走 assets 的场景）。
@@ -63,6 +64,21 @@ export interface LaunchPlan {
 
 function quote(s: string): string {
   return /[\s"]/.test(s) ? `"${s.replace(/"/g, '\\"')}"` : s
+}
+
+/** JVM 可能只创建了 JNA 临时文件；有目录不代表 LWJGL 的原生库已解压。 */
+function hasNativeFiles(dir: string, needsLwjgl: boolean): boolean {
+  try {
+    return readdirSync(dir, { recursive: true, withFileTypes: true }).some((entry) => {
+      if (!entry.isFile()) return false
+      const name = basename(entry.name)
+      return needsLwjgl
+        ? /^(?:lib)?lwjgl(?:64)?\.(?:dll|so|dylib|jnilib)$/i.test(name)
+        : /\.(?:dll|so|dylib|jnilib)$/i.test(name)
+    })
+  } catch {
+    return false
+  }
 }
 
 /**
@@ -167,6 +183,11 @@ export function buildLaunchPlan(opts: LaunchPlanOptions): LaunchPlan {
   if (version.assetIndex !== undefined) {
     const indexPath = layout.assetIndex(version.assetIndex.id)
     if (!existsSync(indexPath)) missing.add(indexPath)
+  }
+  const { natives } = pickLibraries(version, env)
+  if (natives.length > 0) {
+    const needsLwjgl = natives.some((lib) => lib.name.startsWith('org.lwjgl'))
+    if (!hasNativeFiles(nativesDir, needsLwjgl)) missing.add(nativesDir)
   }
   const missingList = [...missing]
 

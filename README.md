@@ -103,7 +103,7 @@ blockpilot --help   # 退出码 0 即可用
 | `config` | 查看/修改实例默认内存、Java、JVM 参数 |
 | `mods` | 列出模组；`mods enable` / `mods disable <name...>` 启停 |
 | `delete <实例>` | 删除实例目录；必须 `--yes`，不进 MCP / DSH |
-| `clone <from> <to>` | 复制一个实例；跳过 saves / logs / crash-reports / natives |
+| `clone <from> <to>` | 复制一个实例（含原生库）；跳过 saves / logs / crash-reports |
 | `run [版本 id]` | 启动游戏；`--dir` 可直接接管已有的 `.minecraft`（官方启动器 / HMCL） |
 | `launch [版本 id]` | 只打印启动命令；`--dir` 同上 |
 | `preflight <包或目录>` | 检查能否运行 |

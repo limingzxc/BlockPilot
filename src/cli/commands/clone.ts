@@ -11,7 +11,7 @@ import { cloneInstance } from '../use-cases/instance.js'
 export const cmdClone = defineCommand({
   name: 'clone',
   positional: '<from> <to>',
-  summary: '复制一个实例；默认跳过 saves / logs / crash-reports / natives',
+  summary: '复制一个实例（含原生库）；默认跳过 saves / logs / crash-reports',
   flags: {
     '--root': ROOT,
     '--json': '输出 JSON',

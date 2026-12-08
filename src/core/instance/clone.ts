@@ -5,8 +5,8 @@
  * 「配置我调好了，想再试一套模组」，按 lock 重装会把 overrides 丢掉，正好
  * 违背动机。lock 里的路径都是相对实例根的，直接复制过去 `verify` 仍然有效。
  *
- * 跳过的是可重建或与这台机器绑定的东西：`saves`（存档是全局体验，不是实例的一部分）、
- * `logs`、`crash-reports`、`natives`（解压产物，换台机器本来就要重来）。
+ * 跳过 `saves`（玩家数据）、`logs` 与 `crash-reports`。
+ * 原生库必须复制：同一 root 内克隆仍在同一台机器上，启动不会自动重建原生库。
  * 跳过项会原样报给调用方，不静默吞掉。
  *
  * 不做硬链接：同卷能省一半空间，但改一个文件会同时改另一个，
@@ -21,8 +21,8 @@ import { defineOperation } from '../events/operation.js'
 import { measureInstance } from './delete.js'
 import { assertInstanceFree, resolveInstanceDir } from './dir.js'
 
-/** 默认不复制：可重建，或与这台机器绑定。 */
-export const CLONE_SKIP = ['saves', 'logs', 'crash-reports', 'natives'] as const
+/** 默认不复制玩家存档与日志。 */
+export const CLONE_SKIP = ['saves', 'logs', 'crash-reports'] as const
 
 export interface CloneOptions {
   readonly root: string

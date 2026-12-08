@@ -212,3 +212,33 @@ test('日志安静但结尾是普通 INFO：仍算正常到点结束', async () 
     assert.equal(r.stopped, true)
   })
 })
+
+test('明确的启动崩溃在短时限内也判失败，后续 INFO 不会抹掉错误', async () => {
+  await withTemp(async (dir) => {
+    const script = [
+      'console.error("[main/ERROR]: A mod crashed on startup!")',
+      'console.error("Caused by: java.lang.UnsatisfiedLinkError: Failed to locate library: lwjgl.dll")',
+      'console.log("[CrashAssistant/INFO]: opening crash report")',
+      'setTimeout(() => {}, 30000)',
+    ].join(';')
+    const r = await collect(
+      createLauncher({
+        plan: planWith(script, dir),
+        autoStopSeconds: 1,
+      }),
+    )
+    assert.equal(r.crashed, true)
+    assert.equal(r.stopped, false)
+  })
+})
+
+test('明确的启动崩溃即使进程以 0 退出也判失败', async () => {
+  await withTemp(async (dir) => {
+    const r = await collect(
+      createLauncher({
+        plan: planWith('console.error("[main/ERROR]: A mod crashed on startup!")', dir),
+      }),
+    )
+    assert.equal(r.crashed, true)
+  })
+})

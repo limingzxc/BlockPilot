@@ -25,6 +25,7 @@ export function renderAuthFailure(failure: {
 }
 
 export function renderOfflineNameWarning(name: string): void {
+  if (/^[A-Za-z0-9_]{1,16}$/.test(name)) return
   process.stderr.write(
     `${C.yellow}注意${C.reset}：离线用户名「${name}」不符合规则（仅字母/数字/下划线，1–16 位），联机会被拒\n` +
       `${C.dim}单人还能进；要联机请换成英文名，如 Steve${C.reset}\n`,

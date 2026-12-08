@@ -35,6 +35,7 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { strToU8, zipSync } from 'fflate'
 import { extractLogPath } from './lib/parse.js'
 
@@ -1637,6 +1638,116 @@ const CASES: readonly CaseDef[] = [
     },
   },
 
+  {
+    id: 'E2E-038',
+    title: 'create 下载失败：不能返回成功结果或退出 0',
+    tier: 0,
+    async run(ctx) {
+      const preload = join(ctx.tmp, 'failed-create.mjs')
+      writeFileSync(
+        preload,
+        `
+globalThis.fetch = async (input) => {
+  const url = String(input)
+  if (url.endsWith('version_manifest_v2.json')) {
+    return Response.json({ versions: [{ id: '1.20.1', url: 'https://piston-meta.mojang.com/test.json' }] })
+  }
+  if (url.endsWith('/test.json')) {
+    return Response.json({ id: '1.20.1', type: 'release', assets: '5',
+      mainClass: 'net.minecraft.client.main.Main', libraries: [],
+      downloads: { client: { url: 'https://piston-data.mojang.com/client.jar', sha1: '${'0'.repeat(40)}', size: 1 } } })
+  }
+  return new Response(null, { status: 503 })
+}
+`,
+      )
+      const root = join(ctx.tmp, 'root')
+      const r = await ctx.cmd(process.execPath, [
+        '--import',
+        pathToFileURL(preload).href,
+        CLI,
+        'create',
+        '1.20.1',
+        '--root',
+        root,
+        '--json',
+        '--events',
+      ])
+      assertCode(r, 1, 'create 原版下载失败')
+      const events = parseNdjson(r, 'create 下载失败')
+      assert(
+        events.some((e) => e.type === 'failed' && e.code === 'VANILLA_FAILED'),
+        '应报告原版失败',
+      )
+      assert(!events.some((e) => e.type === 'result'), '失败时不应有创建成功结果')
+      assert(!existsSync(join(root, 'versions', '1.20.1', '1.20.1.jar')), '失败文件不落盘')
+    },
+  },
+  {
+    id: 'E2E-039',
+    title: 'clone 保留原生库；launch 检查原生库并正确校验离线名',
+    tier: 0,
+    async run(ctx) {
+      const root = join(ctx.tmp, 'root')
+      const src = join(root, 'instances', 'source')
+      const dest = join(root, 'instances', 'copy')
+      const version = '1.20.1'
+      const jsonDir = join(root, 'versions', version)
+      mkdirSync(jsonDir, { recursive: true })
+      writeFileSync(join(jsonDir, `${version}.jar`), 'client')
+      writeFileSync(
+        join(jsonDir, `${version}.json`),
+        JSON.stringify({
+          id: version,
+          type: 'release',
+          assets: '5',
+          mainClass: 'net.minecraft.client.main.Main',
+          libraries: [{ name: 'org.lwjgl:lwjgl:3.3.3:natives-windows' }],
+        }),
+      )
+      mkdirSync(join(src, 'natives', version), { recursive: true })
+      writeFileSync(join(src, 'natives', version, 'lwjgl.dll'), 'native')
+      const clone = await ctx.cli(['clone', 'source', 'copy', '--root', root, '--json'], {
+        offline: true,
+      })
+      assertCode(clone, 0, 'clone')
+      assert(existsSync(join(dest, 'natives', version, 'lwjgl.dll')), '原生库必须复制')
+      const launchArgs = [
+        'launch',
+        version,
+        '--root',
+        root,
+        '--instance',
+        'copy',
+        '--java',
+        process.execPath,
+        '--offline',
+        '--user',
+        'Steve',
+        '--events',
+      ]
+      const launch = await ctx.cli(launchArgs, { offline: true })
+      assertCode(launch, 0, 'clone 后生成启动命令')
+      assert(!launch.stderr.includes('不符合规则'), '合法用户名不应警告')
+      const result = parseNdjson(launch, 'launch').find((e) => e.type === 'result')
+      assert(result !== undefined, '应返回启动计划')
+      assert(
+        asArray(asRecord(result.value, 'plan').missing, 'missing').length === 0,
+        '原生库已在位',
+      )
+      rmSync(join(dest, 'natives'), { recursive: true })
+      const missing = await ctx.cli(launchArgs, { offline: true })
+      const missingResult = parseNdjson(missing, '缺原生库').find((e) => e.type === 'result')
+      assert(missingResult !== undefined, '应返回缺失信息')
+      assert(
+        asArray(asRecord(missingResult.value, 'plan').missing, 'missing').includes(
+          join(dest, 'natives', version),
+        ),
+        '缺原生库必须报告',
+      )
+    },
+  },
+
   // ---------------- T1 只读网络 ----------------
   {
     id: 'E2E-101',
@@ -2181,6 +2292,15 @@ const CASES: readonly CaseDef[] = [
       const content = readFileSync(logPath, 'utf8')
       assertMatch(content, /Loading Minecraft 1\.21\.1/, '日志里没有启动行')
       assertMatch(content, /Loading \d+ mods:/, '日志里没有模组加载行')
+      assertMatch(
+        content,
+        /OpenAL initialized|Sound engine started/,
+        '日志里没有完成音频初始化的证据',
+      )
+      assert(
+        !/A mod crashed on startup!|java\.lang\.UnsatisfiedLinkError:/.test(content),
+        '日志包含致命启动错误',
+      )
     },
   },
   {

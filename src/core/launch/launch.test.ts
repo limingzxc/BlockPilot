@@ -260,6 +260,7 @@ test('纯 natives 条目（*-platform）不进 classpath，也不报成文件缺
       ),
     )
     touch(layout.clientJar('1.8.9'))
+    touch(join(layout.nativesDir('1.8.9'), 'lwjgl.dll'))
 
     const plan = buildLaunchPlan({
       java: 'java',
@@ -273,6 +274,46 @@ test('纯 natives 条目（*-platform）不进 classpath，也不报成文件缺
     assert.ok(!plan.classpath.some((p) => p.includes('platform')), 'platform 条目不该进 classpath')
     assert.deepEqual(plan.missing, [], '装齐了就不该报缺失')
     assert.equal(plan.classpath.length, 3, 'forge + optifine + client jar')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('启动前检查原生库：目录缺失或仅有 JNA 临时文件均不能算装齐', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bp-launch-native-missing-'))
+  try {
+    const layout = resolveLayout(dir, 'test')
+    const version = {
+      ...fakeVersion(),
+      libraries: [
+        {
+          name: 'org.lwjgl:lwjgl:3.3.3:natives-windows',
+          downloads: {
+            artifact: {
+              path: 'org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3-natives-windows.jar',
+              url: 'https://libraries.minecraft.net/native.jar',
+              sha1: 'x',
+              size: 1,
+            },
+          },
+        },
+      ],
+    }
+    const plan = () =>
+      buildLaunchPlan({
+        java: 'java',
+        layout,
+        version,
+        rootVersionId: '1.20.1',
+        env: win,
+        username: 'Steve',
+      })
+    const natives = layout.nativesDir('1.20.1')
+    assert.ok(plan().missing.includes(natives))
+    touch(join(natives, 'jna123.dll'))
+    assert.ok(plan().missing.includes(natives))
+    touch(join(natives, 'lwjgl.dll'))
+    assert.equal(plan().missing.includes(natives), false)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -309,6 +350,7 @@ test('launch --dir：从被接管目录自己的 versions/ 读版本 JSON（issu
       ),
     )
     touch(layout.clientJar(version.id))
+    touch(join(layout.nativesDir(version.id), 'lwjgl.dll'))
 
     const plan = await collect(
       createLaunchPlan({ versionId: version.id, layout, java: 'java', mirror: false }),

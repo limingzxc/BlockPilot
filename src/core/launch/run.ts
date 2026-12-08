@@ -23,11 +23,11 @@ export interface RunResult {
   readonly exitCode: number | null
   readonly signal: string | null
   readonly durationMs: number
-  /** 由我们主动结束的（`--stop` 到点或 Ctrl+C）。此时不算崩溃 */
+  /** 主动结束且未检测到致命启动错误（`--stop` 到点或 Ctrl+C） */
   readonly stopped: boolean
   /** 其中是 Ctrl+C 打断的。文案要说「已中断」而不是「已到时限」 */
   readonly aborted: boolean
-  /** 非 0 退出，或者被信号杀死（不含我们主动结束的情况） */
+  /** 致命启动错误、非 0 退出或被信号杀死（不含正常的主动结束） */
   readonly crashed: boolean
   /** 进程活着但日志早就断了：游戏中途死掉，进程没退 */
   readonly diedBeforeStop: boolean
@@ -58,6 +58,13 @@ function endsWithStack(tail: readonly string[]): boolean {
     return /\b(Exception|Error)\b/.test(line)
   }
   return false
+}
+
+/** 仅匹配明确的启动终止标记；可恢复的 mixin ERROR 不能据此判崩溃。 */
+function isFatalLaunchLine(line: string): boolean {
+  return /A mod crashed on startup!|Failed to start (?:the )?minecraft server|Encountered an unexpected exception|^Exception in thread "(?:main|Render thread)"|(?:^|Caused by: )java\.lang\.UnsatisfiedLinkError:/.test(
+    line,
+  )
 }
 
 interface Splitter {
@@ -147,12 +154,14 @@ export function createLauncher(opts: RunOptions): Operation<RunResult> {
     let lineCount = 0
     /** 最后一行日志的时间。用它判断「进程活着但游戏已经死了」 */
     let lastLineAt = Date.now()
+    let fatalLaunch = false
 
     const onLine = (stream: 'stdout' | 'stderr') => (raw: string) => {
       // 1.6.x 会把 `Session ID is token:<token>:<uuid>` 打在 stdout。
       // 日志会落盘、被 diag/MCP 读给 AI，所以在**进入 tail/日志/事件之前**脱敏，
       // 而不是在某个渲染器里各自擦一遍（ADR-0040）。
       const line = redactSecrets(raw)
+      if (isFatalLaunchLine(line)) fatalLaunch = true
       lineCount += 1
       lastLineAt = Date.now()
       tail.push(line)
@@ -224,9 +233,10 @@ export function createLauncher(opts: RunOptions): Operation<RunResult> {
     // 后面那几十秒只是进程没退（issue #2）
     const diedBeforeStop =
       stopped &&
-      Date.now() - lastLineAt >= (opts.heartbeatGraceMs ?? HEARTBEAT_GRACE_MS) &&
-      endsWithStack(tail)
-    const crashed = diedBeforeStop || (!stopped && (code !== 0 || sig !== null))
+      (fatalLaunch ||
+        (Date.now() - lastLineAt >= (opts.heartbeatGraceMs ?? HEARTBEAT_GRACE_MS) &&
+          endsWithStack(tail)))
+    const crashed = fatalLaunch || diedBeforeStop || (!stopped && (code !== 0 || sig !== null))
 
     if (diedBeforeStop) {
       yield Op.log('error', 'launch.died_before_stop', {

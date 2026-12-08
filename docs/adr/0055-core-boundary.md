@@ -106,8 +106,12 @@ core 的消费者有四个，`gui` 是**预留位**，不是计划：
 
 | 项 | 草案 | 实际 | 为什么改 |
 |---|---|---|---|
-| `clone` | 按 lock 重装 | 复制目录，跳过 `saves` / `logs` / `crash-reports` / `natives` | 用户 clone 的动机是「配置调好了，想再试一套模组」；按 lock 重装会丢 overrides，正好违背动机。lock 里是相对路径，复制过去 `verify` 仍然有效。硬链接省空间留给以后——`config/` 是用户会改的，共享 inode 会让两个实例互相影响 |
+| `clone` | 按 lock 重装 | 复制目录，跳过 `saves` / `logs` / `crash-reports` | 用户 clone 的动机是「配置调好了，想再试一套模组」；按 lock 重装会丢 overrides，正好违背动机。lock 里是相对路径，复制过去 `verify` 仍然有效。硬链接省空间留给以后——`config/` 是用户会改的，共享 inode 会让两个实例互相影响 |
 | `create` | 抽 `instance/provision.ts`，deploy 与 create 共用 | 独立成 `core/create/`（L4），复用 `createVanillaSetup` / `createLoaderInstall` 两个 step | `DeployDeps` 是 deploy 自己的测试接缝，搬到共享模块会把接口面撑大，而 create 没有「包 → 任务 → overrides → 自检 → lock」这一段。ADR-0023：每个 seam 都要有真实调用方 |
+
+2026-12-08 修订：`clone` 保留 `natives`。此前将它列为可重建产物而跳过，但启动流程不会自动
+重建，真实克隆实例因此缺少 `lwjgl.dll`。同一 root 内复制使用同一台机器，保留原生库可使副本
+直接启动；启动计划同时检查原生库是否在位。
 
 顺带修掉一个 create 暴露出来的老 bug：**Forge / NeoForge 装完从不写 `mmc-pack.json` 的
 加载器组件**（只有 profile 型加载器写过），于是 `forge 1.20.1` 之后实例仍被读成原版，

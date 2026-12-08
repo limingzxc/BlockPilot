@@ -35,7 +35,7 @@ function makeInstance(root: string, id: string): string {
   return dir
 }
 
-test('复制配置与模组，跳过 saves / logs / natives', async () => {
+test('复制配置、模组与原生库，跳过 saves / logs', async () => {
   await withTemp(async (root) => {
     makeInstance(root, 'src')
     const r = await collect(createClone({ root, from: 'src', to: 'dst' }))
@@ -51,9 +51,9 @@ test('复制配置与模组，跳过 saves / logs / natives', async () => {
 
     assert.equal(existsSync(join(dst, 'saves')), false)
     assert.equal(existsSync(join(dst, 'logs')), false)
-    assert.equal(existsSync(join(dst, 'natives')), false)
+    assert.equal(readFileSync(join(dst, 'natives', '1.21.1', 'lwjgl.dll'), 'utf8'), 'dll')
     // 只报真实存在过的目录；crash-reports 没建，就不会出现在跳过清单里
-    assert.deepEqual([...r.skipped].sort(), ['logs', 'natives', 'saves'])
+    assert.deepEqual([...r.skipped].sort(), ['logs', 'saves'])
     assert.ok(CLONE_SKIP.includes('crash-reports'))
   })
 })

@@ -4,6 +4,7 @@ import type { LoaderKind } from 'blockpilot'
 import { assertInstanceFree, createInstance } from 'blockpilot'
 import { BlockPilotToolError } from '../adapter/errors.js'
 import { assertInsideRoot } from '../adapter/guard.js'
+import { asJson } from '../adapter/json.js'
 import { runWrite } from '../adapter/write.js'
 import type { Config } from '../config.js'
 import { layoutFor } from '../context.js'
@@ -51,14 +52,25 @@ export function registerCreate(ctx: Context, config: Config): void {
           )
         }
 
-        // dry-run 不碰磁盘，也不该因为实例已存在就失败
-        if (args.dryRun !== true) assertInstanceFree(layout.root, layout.instanceId)
+        // 计划直接返回，不能消费没有预演语义的安装 Operation。
+        if (args.dryRun === true) {
+          return asJson({
+            written: false,
+            plan: {
+              instanceId: layout.instanceId,
+              gameDir: layout.gameDir,
+              gameVersion: args.gameVersion,
+              loader: { kind, version: args.loaderVersion ?? 'latest' },
+            },
+          })
+        }
+        assertInstanceFree(layout.root, layout.instanceId)
 
         return runWrite(ctx, config, {
           tool: 'blockpilot_create',
           kind: 'blockpilot-create',
           label: `create ${args.gameVersion} ${kind} -> ${layout.instanceId}`,
-          dryRun: args.dryRun === true,
+          dryRun: false,
           exec,
           op: createInstance({
             layout,

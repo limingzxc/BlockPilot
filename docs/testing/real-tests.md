@@ -147,6 +147,8 @@ node dist/cli/index.js java install 21 --root fixtures/mcroot
 | E2E-034 | 版本隔离下的日志归属 | 当前实例无日志→1；不读另一实例的日志，不点名其模组 |
 | E2E-035 | 真实堆空间崩溃 | `OutOfMemoryError`→2；`out-of-memory`；建议含 `--memory`；不点名模组 |
 | E2E-036 | MCP 只读允许目录 | `BLOCKPILOT_ALLOWED_ROOTS` 外的日志 → `isError`；带 `PATH_OUTSIDE_ALLOWED_ROOTS`；根内日志照常分析 |
+| E2E-038 | 创建下载失败 | client jar 下载返回 503 →1；`VANILLA_FAILED`；没有成功 result |
+| E2E-039 | 克隆与启动检查 | clone 保留原生库；launch 缺原生库时报告缺失；Steve 不被误报非法 |
 
 ### T1 只读网络（约 40 s，< 1 MB）
 
@@ -177,7 +179,7 @@ node dist/cli/index.js java install 21 --root fixtures/mcroot
 
 | ID | 场景 | 判定 |
 |---|---|---|
-| E2E-301 | 正常进游戏 | `run fo --stop 60`→0；日志含 `Loading Minecraft 1.21.1` 与 `Loading N mods:`；会话日志落盘 |
+| E2E-301 | 正常进游戏 | `run fo --stop 60`→0；日志含游戏与模组加载行、音频初始化完成；无致命启动错误；会话日志落盘 |
 | E2E-302 | Java 路径错误 | `--java <不存在>`→1；一句人话，不 spawn、不报「异常退出」 |
 | E2E-303 | 版本不兼容被拦住 | 把 1.20.1 的 sodium 塞进 1.21.1 实例 → 预检 BLOCKED、`DEPENDENCY_VERSION_MISMATCH` |
 

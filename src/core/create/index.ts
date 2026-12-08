@@ -75,8 +75,8 @@ export function createInstance(opts: CreateOptions): Operation<CreateResult> {
         ...(opts.mirror === undefined ? {} : { mirror: opts.mirror }),
       }),
       signal,
-      () => {
-        vanillaOk = true
+      (value) => {
+        vanillaOk = value.failed.length === 0
       },
     )
     if (vanillaFailed) return
@@ -91,6 +91,7 @@ export function createInstance(opts: CreateOptions): Operation<CreateResult> {
     if (kind !== 'vanilla') {
       let loaderVersionId: string | undefined
       let installedVersion: string | undefined
+      let loaderFilesOk = false
       const loaderFailed = yield* forwardStep(
         createLoaderInstall({
           kind,
@@ -107,10 +108,11 @@ export function createInstance(opts: CreateOptions): Operation<CreateResult> {
         (value) => {
           loaderVersionId = value.versionId
           installedVersion = value.loaderVersion
+          loaderFilesOk = value.failed.length === 0
         },
       )
       if (loaderFailed) return
-      if (loaderVersionId === undefined) {
+      if (loaderVersionId === undefined || !loaderFilesOk) {
         yield Op.failed('LOADER_FAILED', '加载器没装成')
         return
       }

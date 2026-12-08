@@ -1,7 +1,9 @@
+import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { createJavaInstall } from 'blockpilot'
 import { BlockPilotToolError } from '../adapter/errors.js'
+import { asJson } from '../adapter/json.js'
 import { runWrite } from '../adapter/write.js'
 import type { Config } from '../config.js'
 import { layoutFor } from '../context.js'
@@ -38,11 +40,18 @@ export function registerJavaInstall(ctx: Context, config: Config): void {
 
         const layout = layoutFor(config, args.root, undefined)
 
+        if (args.dryRun === true) {
+          return asJson({
+            written: false,
+            plan: { major: args.major, javaDir: join(layout.root, 'java') },
+          })
+        }
+
         return runWrite(ctx, config, {
           tool: 'blockpilot_java_install',
           kind: 'blockpilot-java-install',
           label: `java ${args.major}`,
-          dryRun: args.dryRun === true,
+          dryRun: false,
           exec,
           op: createJavaInstall({
             layout,
