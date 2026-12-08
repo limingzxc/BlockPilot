@@ -9,6 +9,8 @@ import { cleanup, tempRoot } from './helpers.js'
 
 const posixShell =
   process.env.POSIX_SH_EXE ?? (process.platform === 'win32' ? undefined : '/bin/sh')
+const powershellExe =
+  process.env.PWSH_EXE ?? (process.platform === 'win32' ? 'pwsh.exe' : 'powershell')
 
 for (const shell of ['powershell', 'posix'] as const) {
   test(`${shell} 启动命令保留含空格的参数、特殊字符和工作目录`, {
@@ -50,7 +52,7 @@ for (const shell of ['powershell', 'posix'] as const) {
       const output =
         shell === 'powershell'
           ? execFileSync(
-              process.env.PWSH_EXE ?? 'powershell.exe',
+              powershellExe,
               [
                 '-NoProfile',
                 '-NonInteractive',
