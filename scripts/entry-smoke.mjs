@@ -6,6 +6,8 @@
  */
 const REQUIRED = {
   createDeploy: 'function',
+  resolvePackTarget: 'function',
+  pickSources: 'function',
   createPreflight: 'function',
   createDiagnose: 'function',
   assertLogFile: 'function',

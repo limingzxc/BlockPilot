@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
@@ -109,6 +109,49 @@ test('slug：下载 primary mrpack 到 cache/packs，并返回展示信息', asy
   assert.equal(tasks.length, 1)
   assert.equal(tasks[0]?.destPath, resolved.path)
   assert.equal(tasks[0]?.hashes.sha1, '00')
+})
+
+test('slug 预演只查询包元数据，不调用下载或创建缓存目录', async () => {
+  const root = join(dir, 'dry-run-root')
+  const { tasks, download } = fakeDownload()
+  const result = await resolvePackTarget({
+    target: 'demo-pack',
+    layout: resolveLayout(root),
+    source: sourceOf(version()),
+    mirrors: [],
+    signal,
+    download,
+    dryRun: true,
+  })
+  assert.equal(result.remote?.versionId, 'pv1')
+  assert.deepEqual(result.download, {
+    url: 'https://cdn.modrinth.com/data/pack/versions/pv1/demo.mrpack',
+    expectedSize: 10,
+    hashes: { sha1: '00' },
+  })
+  assert.equal(tasks.length, 0)
+  assert.equal(existsSync(root), false)
+})
+
+test('slug 查询被取消时保留 AbortError，不伪装为查询失败', async () => {
+  const controller = new AbortController()
+  const source: LatestVersionSource = {
+    async getLatestVersion() {
+      controller.abort()
+      controller.signal.throwIfAborted()
+      return null
+    },
+  }
+  await assert.rejects(
+    resolvePackTarget({
+      target: 'demo-pack',
+      layout,
+      source,
+      mirrors: [],
+      signal: controller.signal,
+    }),
+    { name: 'AbortError' },
+  )
 })
 
 test('没有 primary 时退回第一个 mrpack，而不是普通 zip', async () => {

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.1（待发布）
+
+- 启动命令按 PowerShell / POSIX sh 保护参数并先进入实例目录，支持含空格、引号和特殊字符的路径。
+- `blockpilot_launch` 采用实例保存的 Java 路径，显式 `java` 参数仍优先。
+- `blockpilot_deploy.packPath` 支持 Modrinth slug，复用 core 的下载、哈希和镜像逻辑。
+  slug 预演只查询包元数据；下载放进后台 job，可取消。
+- 修复 create / java_install 预演写盘；依赖 core `~0.4.1`，包含下载失败汇总、
+  克隆原生库、限时启动崩溃判定与 Windows 凭据编码修复。
+- 补齐市场索引中已发布 `0.2.0` 的版本与 npm 发布时间；`0.2.1` 发布确认后再登记。
+
 ## 0.2.0 (2026-12-01)
 
 按副作用重新分档（ADR-0055）：零风险档 5 → 10，写档 2 → 9。工具总数 7 → 19。

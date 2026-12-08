@@ -6,7 +6,7 @@
  * 任意一处先改，矩阵就会撒谎。这里把三者钉在一起。
  *
  * 开发态 `dependencies.blockpilot` 是 `file:../..`，不能当 semver 读；核心范围以
- * README 自述的那句 `插件依赖 \`blockpilot ~0.3.0\`` 为准，发布时 prepublishOnly
+ * README 自述的那句 `插件依赖 \`blockpilot ~0.4.1\`` 为准，发布时 prepublishOnly
  * 会强制依赖也是这个范围。
  */
 import assert from 'node:assert/strict'

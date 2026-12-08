@@ -1,10 +1,29 @@
-import type { DeployResult } from 'blockpilot'
+import type { DeployResult, PackTarget } from 'blockpilot'
 
-export type DeployRenderValue = DeployResult | { kind: 'background'; jobId: string }
+export interface RemoteDeployPlan {
+  readonly kind: 'remote-plan'
+  readonly written: false
+  readonly instanceId: string
+  readonly gameDir: string
+  readonly pack: NonNullable<PackTarget['remote']>
+  readonly download: NonNullable<PackTarget['download']>
+}
+
+export type DeployRenderValue =
+  | DeployResult
+  | RemoteDeployPlan
+  | { kind: 'background'; jobId: string }
 
 /** 部署 / dry-run 的模型侧渲染。 */
 export function renderDeploy(value: DeployRenderValue): string {
   if ('kind' in value) {
+    if (value.kind === 'remote-plan') {
+      return [
+        `pack=${value.pack.name} version=${value.pack.versionId} instance=${value.instanceId}`,
+        `整合包 ${value.pack.fileName}，${value.download.expectedSize} B`,
+        'dry-run：仅查询远程版本，未下载、未写盘。正式执行后读取包内清单并部署。',
+      ].join('\n')
+    }
     return `后台任务已启动：${value.jobId}。用 job_output 查看进度，job_kill 取消。`
   }
 

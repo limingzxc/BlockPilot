@@ -176,7 +176,7 @@ test('商店图标在包里且不超限', () => {
 })
 
 test('发布形态的依赖指向 registry 版本', () => {
-  // 仓库里保持 file:../..；这是开发态。发布前 prepublishOnly 会要求改成 ~0.3.0，
+  // 仓库里保持 file:../..；这是开发态。发布前 prepublishOnly 会要求改成 ~0.4.1，
   // 这条断言防止有人把 file: 依赖误提交成发布形态、或忘了改回来。
   const pkgRaw = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
     dependencies: Record<string, string>

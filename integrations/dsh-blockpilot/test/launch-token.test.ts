@@ -52,7 +52,7 @@ test('在线模式的令牌在 command 与 args 里都被打码', () => {
   // 关键断言：真令牌一个字符都不能出现在返回值里
   assert.ok(!out.command.includes(SECRET), 'command 里漏了真令牌')
   assert.ok(!out.args.some((a) => a.includes(SECRET)), 'args 里漏了真令牌')
-  assert.ok(out.command.includes('--accessToken ***'))
+  assert.ok(out.command.includes("--accessToken '***'"))
   assert.ok(out.args.includes('***'))
   // 脱敏只打令牌，其余参数必须原样保留，否则命令就没用了
   assert.ok(out.args.includes('--uuid'))

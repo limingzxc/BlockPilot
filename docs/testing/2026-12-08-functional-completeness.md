@@ -18,10 +18,10 @@
 
 | 修复后检查 | 结果 |
 |---|---|
-| core / CLI / scripts 单测 | 630 / 630 通过，0 跳过 |
-| DSH 插件单测 | 42 / 42 通过 |
+| core / CLI / scripts 单测 | 632 / 632 通过，0 跳过 |
+| DSH 插件单测 | 46 / 46 通过，0 跳过；PowerShell 与 Git POSIX sh 均实际执行参数传递测试 |
 | Biome、类型检查、core 与 DSH 构建 | 全部通过 |
-| 公共包入口、MCP 冒烟、技能校验 | 全部通过 |
+| 公共包入口、MCP 冒烟、技能校验 | 全部通过；公共包入口包含 50 个必需导出 |
 | T0 离线端到端 | 40 / 40 通过，包括新增 E2E-038、E2E-039 |
 | T1 只读联网与 T4 故障注入 | 10 / 10 与 4 / 4 通过 |
 | 真实克隆启动 | CLI 将 FO 克隆到 `audit-fixed-20261208`，运行 60 秒后正常限时停止；日志确认声音、纹理、SDL 原生库完成初始化，无原生库加载失败 |
@@ -33,6 +33,19 @@ E2E-038 初次复验暴露测试脚本把文件 URL 字符串用作 Windows 文�
 
 真实克隆日志保存在 `.tmp-functional-audit/evidence/clone-fixed-startup.log`。
 临时实例已通过 CLI 删除；其残留 CrashAssistant 子进程经创建时间与启动参数核对后结束。
+
+### DSH 功能补齐与发布复验（core 0.4.1 / 插件 0.2.1）
+
+- 启动命令按 PowerShell / POSIX sh 引用参数并先切换实例目录；覆盖空格、引号、特殊字符与空参数，令牌在引用前脱敏。
+- Java 选择优先级为本次参数、实例配置、自动选择，回归测试覆盖保存的 Java 路径与显式覆盖。
+- `blockpilot_deploy.packPath` 支持 Modrinth slug，复用 core resolver；预演仅查询版本、大小与哈希，不下载、不创建 root，正式查询和下载在可取消的后台任务中执行。
+- slug 回归测试覆盖元数据查询、哈希校验下载、原版与 Fabric 安装、完整 lock 和后台任务完成；取消继续保留 AbortError。
+- DSH `0.2.3-alpha.3` 使用本地模型响应替身驱动真实宿主，启动命令、create 预演、Java 安装预演、本地包部署预演通过；工具注册数分别为 10 / 19，未执行游戏。
+- 当前版本在 DSH `0.2.2-rc.5` 的运行时复验尚未完成，历史版本的运行记录不作为本次验收。
+
+本轮证据：`.tmp-functional-audit/core-tests-dsh-fix-final.txt`、
+`.tmp-functional-audit/plugin-tests-release.txt`、`.tmp-e2e/20261208-151751/report.md`、
+`.tmp-functional-audit/dsh-runtime-evidence/0.2.3-*.json`。
 
 以下保留首次检测记录，其中的失败数与缺陷位置描述的是修复前状态。
 

@@ -11,7 +11,7 @@ import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import type { VersionInfo } from '../content-source.js'
 import { downloadOne } from '../download/downloader.js'
-import type { Mirror } from '../download/types.js'
+import type { DownloadTask, Mirror } from '../download/types.js'
 import { BlockPilotError, errMessage } from '../errors.js'
 import type { Layout } from '../layout.js'
 import { safeJoin } from '../safe-path.js'
@@ -27,12 +27,16 @@ export interface ResolvePackTargetOptions {
   readonly source: LatestVersionSource
   readonly mirrors: readonly Mirror[]
   readonly signal: AbortSignal
+  /** 远程包只查询版本与下载信息，不下载、不创建缓存目录。 */
+  readonly dryRun?: boolean
   /** 测试注入：把下载换成不联网的替身 */
   readonly download?: typeof downloadOne
 }
 
 export interface PackTarget {
   readonly path: string
+  /** 远程预演时提供下载信息；清单尚未下载，不能宣称已经生成完整部署计划。 */
+  readonly download?: Pick<DownloadTask, 'url' | 'expectedSize' | 'hashes'>
   /** 从 Modrinth 下载时带上的展示信息；本地包为 undefined */
   readonly remote?: {
     readonly name: string
@@ -61,6 +65,7 @@ function looksLikeSlug(target: string): boolean {
  * - 像 slug → 去 Modrinth 取最新 release 的 mrpack，落到 `<root>/cache/packs/`。
  */
 export async function resolvePackTarget(opts: ResolvePackTargetOptions): Promise<PackTarget> {
+  opts.signal.throwIfAborted()
   const target = opts.target.trim()
   if (existsSync(target)) return { path: target }
   if (!looksLikeSlug(target)) return { path: target }
@@ -69,6 +74,7 @@ export async function resolvePackTarget(opts: ResolvePackTargetOptions): Promise
   try {
     info = await opts.source.getLatestVersion(target, opts.signal)
   } catch (err) {
+    opts.signal.throwIfAborted()
     throw new BlockPilotError('PACK_QUERY_FAILED', `查询 Modrinth 失败: ${errMessage(err)}`, {
       cause: err,
     })
@@ -94,6 +100,15 @@ export async function resolvePackTarget(opts: ResolvePackTargetOptions): Promise
     throw new BlockPilotError('PACK_UNSAFE_NAME', `Modrinth 返回的文件名不安全: ${file.filename}`)
   }
 
+  const remote = { name: info.name, versionId: info.versionId, fileName }
+  if (opts.dryRun === true) {
+    return {
+      path: dest,
+      remote,
+      download: { url: file.url, expectedSize: file.size, hashes: file.hashes },
+    }
+  }
+
   const download = opts.download ?? downloadOne
   try {
     await download(
@@ -108,6 +123,7 @@ export async function resolvePackTarget(opts: ResolvePackTargetOptions): Promise
       opts.signal,
     )
   } catch (err) {
+    opts.signal.throwIfAborted()
     throw new BlockPilotError('PACK_DOWNLOAD_FAILED', `下载整合包失败: ${errMessage(err)}`, {
       cause: err,
     })
@@ -115,6 +131,6 @@ export async function resolvePackTarget(opts: ResolvePackTargetOptions): Promise
 
   return {
     path: dest,
-    remote: { name: info.name, versionId: info.versionId, fileName },
+    remote,
   }
 }

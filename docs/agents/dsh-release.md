@@ -6,8 +6,8 @@
 
 - 版本号只改 `integrations/dsh-blockpilot/package.json` 与 `CHANGELOG.md`；`blockpilot` 的
   `VERSION` 在 `src/core/version-info.ts`，有测试盯着。
-- 仓库里插件依赖保持 `"blockpilot": "file:../.."`；发布前才改成 `~0.3.0`，`prepublishOnly`
-  会校验这个字段。
+- 仓库里插件依赖保持 `"blockpilot": "file:../.."`；发布前才改成 `~0.4.1`，`prepublishOnly`
+  会校验这个字段。当前插件 `0.2.1` 要求 `~0.4.1`（源码待发布）。
 - 验证用的 DSH 环境放 `.tmp-dsh`（gitignore），**保留到发布结束**。装一次约 3 分钟，
   删了再装很亏。
 
@@ -34,7 +34,7 @@ npx -y dsh-standards@1.7.0 integrations/dsh-blockpilot \
 
 ```bash
 cd integrations/dsh-blockpilot
-npm pkg set dependencies.blockpilot="~0.3.0"
+npm pkg set dependencies.blockpilot="~0.4.1"
 npm pack
 ```
 

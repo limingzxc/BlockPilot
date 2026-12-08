@@ -17,6 +17,7 @@ import { asJson } from '../adapter/json.js'
 import { collectOperation } from '../adapter/operation.js'
 import type { Config } from '../config.js'
 import { layoutFor } from '../context.js'
+import { formatLaunchCommand, type LaunchShell } from '../render/launch-command.js'
 
 /**
  * 生成启动命令，**不启动游戏**。
@@ -51,6 +52,11 @@ export function registerLaunch(ctx: Context, config: Config): void {
         },
         username: { type: 'string', description: '离线模式显示的玩家名，缺省 Player' },
         java: { type: 'string', description: '指定 java 路径；缺省自动挑' },
+        shell: {
+          type: 'string',
+          enum: ['powershell', 'posix'],
+          description: '复制命令时使用的 shell；Windows 默认 PowerShell，其他平台默认 POSIX sh',
+        },
         memoryMiB: { type: 'number', description: '最大堆内存（MB）；缺省读实例配置' },
       },
       output: {
@@ -61,13 +67,14 @@ export function registerLaunch(ctx: Context, config: Config): void {
             playerName: string
             java: string
             command: string
+            shell: LaunchShell
             missing: readonly string[]
           }
           const lines = [
             `模式      ${v.mode === 'online' ? `${v.playerName}（正版，令牌已打码）` : `${v.playerName}（离线）`}`,
             `Java      ${v.java}`,
             '',
-            '命令（不会自动执行）：',
+            `命令（${v.shell === 'powershell' ? 'PowerShell' : 'POSIX sh'}，不会自动执行）：`,
             v.command,
           ]
           if (v.missing.length > 0) {
@@ -82,13 +89,14 @@ export function registerLaunch(ctx: Context, config: Config): void {
       async execute(args, exec) {
         const layout = layoutFor(config, args.root, args.instance)
         const instanceConfig = readConfig(layout.gameDir)
+        const explicitJava = args.java || instanceConfig.javaPath
 
         const java = await selectJava({
           versionId: args.versionId,
           layoutRoot: layout.root,
           layout,
           signal: exec.signal,
-          ...(args.java === undefined || args.java === '' ? {} : { explicit: args.java }),
+          ...(explicitJava === undefined ? {} : { explicit: explicitJava }),
         })
         if (!java.ok) {
           throw new BlockPilotToolError(
@@ -139,7 +147,7 @@ export function registerLaunch(ctx: Context, config: Config): void {
 
         // 脱敏发生在产出这一处：`args` 与拼好的 `command` 都必须先过一遍，
         // 否则 `--accessToken` 会原样进模型上下文（ADR-0040 的同一条理由）。
-        return asJson(buildLaunchResponse(plan))
+        return asJson(buildLaunchResponse(plan, args.shell))
       },
     }),
   )
@@ -156,6 +164,7 @@ export interface LaunchResponse {
   readonly classpathCount: number
   /** 拼好的完整命令行，令牌已打码 */
   readonly command: string
+  readonly shell: LaunchShell
   /** 参数数组，令牌已打码；直接序列化就能写进脚本 */
   readonly args: readonly string[]
   readonly missing: readonly string[]
@@ -171,7 +180,10 @@ export interface LaunchResponse {
  * 断言输出里既没有真令牌、也没有漏掉脱敏。这条路径是 CLI 的
  * `renderLaunch` 覆盖不到的——那条只脱敏终端文本。
  */
-export function buildLaunchResponse(plan: LaunchPlan): LaunchResponse {
+export function buildLaunchResponse(
+  plan: LaunchPlan,
+  shell: LaunchShell = process.platform === 'win32' ? 'powershell' : 'posix',
+): LaunchResponse {
   const safeArgs = redactArgs(plan.args)
   return {
     started: false,
@@ -182,7 +194,8 @@ export function buildLaunchResponse(plan: LaunchPlan): LaunchResponse {
     cwd: plan.cwd,
     java: plan.java,
     classpathCount: plan.classpath.length,
-    command: redactSecrets([plan.java, ...safeArgs].join(' ')),
+    command: formatLaunchCommand(redactSecrets(plan.java), safeArgs, plan.cwd, shell),
+    shell,
     args: safeArgs,
     missing: plan.missing,
     assets: plan.assets,

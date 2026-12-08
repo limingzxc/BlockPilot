@@ -5,7 +5,7 @@ BlockPilot 的 DeepSeek Harness（DSH）适配层：把 Minecraft 整合包的�
 [![npm](https://img.shields.io/npm/v/dsh-blockpilot?logo=npm&color=cb3837)](https://www.npmjs.com/package/dsh-blockpilot)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-状态 `0.2.0`（beta）。十个零风险工具默认注册（不写盘、不启动游戏、不下载）；九个写工具默认不注册，需要 `allowWrite` 且走审批。peer 覆盖 DSH `0.2.2` 与 `0.2.3` 两条线，两条线上的写工具审批与后台 job 都已实测。
+当前源码 `0.2.1`（beta，待发布）。十个只读工具默认注册；九个写工具默认不注册，需要 `allowWrite` 且走审批。peer 覆盖 DSH `0.2.2` 与 `0.2.3` 两条线，历史运行时验证与当前回归证据见 `docs/agents/dsh-plugin-plan.md`。
 
 **`run` 和 `login` 不暴露。** 启动游戏和正版登录留在 CLI 与启动器那边：插件负责「诊断 + 验证能跑」，`blockpilot_launch` 只生成命令，不替你按回车。
 
@@ -72,7 +72,7 @@ dsh plugin --profile desktop add dsh-blockpilot
 
 写工具，`allowWrite: true` 才注册：
 
-- `blockpilot_deploy`：安装整合包；`dryRun` 只返回计划，正式执行走后台 job。
+- `blockpilot_deploy`：安装本地整合包或 Modrinth slug；`dryRun` 不下载、不写盘，正式执行走后台 job。
 - `blockpilot_install`：补装缺失依赖；`dryRun` 只返回计划，正式执行走后台 job。
 - `blockpilot_setup`：装原版（client jar / libraries / natives）。
 - `blockpilot_assets`：下载 assets 对象，约 600 MB。
@@ -84,9 +84,19 @@ dsh plugin --profile desktop add dsh-blockpilot
 
 `run` / `login` / `delete` 永不注册。`blockpilot_launch` 只生成命令；真启动请把命令贴进终端，或直接用 CLI 的 `blockpilot run`。
 
+`blockpilot_deploy` 沿用 `packPath` 参数名，值可以是本地 `.mrpack` / `.zip` 路径，
+也可以是 `fabulously-optimized` 等 Modrinth slug。slug 预演只查询包版本、文件大小与哈希；
+不下载包，因此不返回包内文件的完整安装清单。正式执行才下载并校验包，继续部署。
+首次安装还需 `blockpilot_assets` 补齐资源、`blockpilot_java_install` 安装合适的 Java，
+直到 `blockpilot_launch` 的 `missing` 为空且 assets 检查通过，再执行启动命令。
+
 ## 启动命令与令牌
 
 `blockpilot_launch` 默认走**离线**模式：生成的命令完整可跑，且不含任何令牌，可以直接复制到终端。
+
+Windows 默认生成 PowerShell 命令，Linux / macOS 默认生成 POSIX sh 命令；可用 `shell`
+参数指定 `powershell` 或 `posix`。命令会先切换到实例目录，并保护含空格与特殊字符的路径。
+Java 的优先级为本次 `java` 参数 → 实例配置的 `javaPath` → 自动选择。
 
 显式传 `account` 时才解析正版身份，此时命令里的 `--accessToken` 会被替换成 `***`——结构看得懂，但跑不了。要真实令牌请回 CLI：
 
@@ -102,7 +112,7 @@ blockpilot launch <version> --raw
 |---|---|---|
 | 0.4.x | 0.2.x | 0.2.x |
 
-插件依赖 `blockpilot ~0.4.0`，DSH 依赖 `>=0.2.2-rc.5 <0.3.0`。DSH 升到 0.3 时，插件开 0.3.0。
+插件依赖 `blockpilot ~0.4.1`，DSH 依赖 `>=0.2.2-0 <0.3.0 || >=0.2.3-0 <0.3.0-0`。DSH 升到 0.3 时，插件开 0.3.0。
 
 ## 故障排查
 
@@ -127,7 +137,7 @@ npm run build
 npm test
 ```
 
-开发期 `package.json` 里 `blockpilot` 用 `file:../..`；发布前改回 `~0.4.0`。
+开发期 `package.json` 里 `blockpilot` 用 `file:../..`；发布前改回 `~0.4.1`。
 
 ## 许可
 

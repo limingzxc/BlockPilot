@@ -1,9 +1,14 @@
 # BlockPilot × DSH 插件落地计划
 
-- 状态：M3 完成。`blockpilot@0.3.0`、`dsh-blockpilot@0.1.0` 与 `0.1.1` 已发布到 npm；两条 DSH 线（0.2.2-rc.5 / 0.2.3-alpha.3）都从 npm 装进干净 profile 验证；市场索引已托管。DSH CLI 装载与工具调用见第 21 节。
+- 状态：M3 发布记录完成；历史 DSH CLI 装载与工具调用见第 21 节。当前源码版本和待发布修复见下方状态说明。
 - 日期：2026-11-25
 - 依据：本地评估报告 `.tmp-dsh-plugin/dsh-plugin-feasibility.md` 的结论 + 18 项已确认决策
 - 目标版本：`blockpilot@0.3.0` + `dsh-blockpilot@0.1.0`
+
+> 当前状态（2026-12-08）：M3 发布记录与 M4 历史记录仍保留在下文。当前工作树包含
+> core `0.4.1` / 插件 `0.2.1` 的修复，尚未发布；市场索引只列出已发布的插件版本。
+> 插件当前工具面为 10 个只读 + 9 个写工具。最新回归和限制见
+> [功能完整性评估](../testing/2026-12-08-functional-completeness.md)。
 
 ---
 
@@ -13,7 +18,7 @@
 |---|---|
 | 项目形态 | 保留 BlockPilot 独立项目；DSH 是第五个消费者 |
 | 插件位置 | 同仓库 `integrations/dsh-blockpilot`，独立 `package.json`，不引入 workspaces |
-| 发布方式 | core 发 npm，plugin 发 npm，plugin 依赖 `blockpilot ~0.3.0` |
+| 发布方式（M3 时） | core 发 npm，plugin 发 npm，plugin 依赖 `blockpilot ~0.3.0` |
 | 工具面 | 5 个只读 + 2 个写；`run` / `login` 永不注册 |
 | 写操作 | 默认 `allowWrite: false`；开启后 `tools/pre-execute` 返回 ask；deploy/install 支持 dry-run |
 | 长任务 | `ctx.get('jobs')` 有则后台，无则前台；deploy/install 后台优先 |
@@ -716,10 +721,10 @@ if (opts.dryRun === true) {
 
 | blockpilot | dsh-blockpilot | DSH |
 |---|---|---|
-| 0.3.x | 0.1.x | 0.2.x（0.2.2 / 0.2.3 两条线） |
+| 0.4.x | 0.2.x | 0.2.x（0.2.2 / 0.2.3 两条线） |
 
-plugin 依赖 `~0.3.0`；DSH 依赖范围见 `package.json` 的 `engines.dsh`。DSH 升级到 0.3 时，
-plugin 开 0.2.0。
+当前源码插件依赖 `~0.4.1`；已发布的旧版本仍固定在其发布时的 core 范围。DSH 依赖范围见 `package.json` 的 `engines.dsh`。DSH 升级到 0.3 时，
+plugin 开 0.3.0。
 
 ---
 
@@ -784,13 +789,20 @@ plugin 开 0.2.0。
 动机与论证见 [ADR-0055](../adr/0055-zero-risk-tier-expansion.md)：`launch` 只生成命令，
 与 `run` 不是一回事；把它和 `run` 一起拉黑，是拿最危险的那个决定最安全的那个。
 
-- [x] 零风险档 8 个：preflight / diagnose / verify / logs / update_check / launch / java / accounts。
-- [x] 写档 7 个：deploy / install / setup / assets / loader / config / java_install，全部挂在 `allowWrite`。
+- [x] 初版零风险档 8 个：preflight / diagnose / verify / logs / update_check / launch / java / accounts。
+- [x] 初版写档 7 个：deploy / install / setup / assets / loader / config / java_install，全部挂在 `allowWrite`。
 - [x] `blockpilot_launch` 默认离线；`buildLaunchResponse` 是唯一出口，`test/launch-token.test.ts` 断言真令牌不出现在返回值里。
 - [x] `blockpilot_accounts` 只回名字 / uuid / 过期时间，不回任何令牌。
 - [x] `blockpilot_loader` 用 `kind` 合并 CLI 的四个加载器子命令；Forge / NeoForge 缺 java 时报 `NEED_JAVA`。
-- [x] `allowWrite: false` 时工具数为 8；`true` 时 15（`test/write-gate.test.ts`）。
+- [x] 初版 `allowWrite: false` 时工具数为 8；`true` 时 15（当前扩容到 10 / 19，见 README 与 `test/write-gate.test.ts`）。
 - [ ] 真实整合包人工跑通：`preflight → deploy → launch` → 把命令贴进终端 → 进主菜单。
+
+### M5 — 启动命令与 Modrinth slug 部署（待发布）
+
+- [x] 启动命令按 PowerShell / POSIX sh 正确引用参数并切换到游戏目录。
+- [x] `blockpilot_launch` 优先使用实例配置的 Java；单次 `java` 参数优先级最高。
+- [x] `blockpilot_deploy` 接受 Modrinth slug，复用 core resolver、哈希校验和镜像下载；预演只查元数据，正式下载随后台任务执行。
+- [ ] 两条 DSH 线使用当前 19 工具完成一次模型驱动的头部到尾部验证；历史 0.2.2 / 0.2.3 运行时验收不替代本次版本的发布后 smoke。
 
 ---
 
