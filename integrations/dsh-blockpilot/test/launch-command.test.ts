@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import type { LaunchPlan } from 'blockpilot'
@@ -29,9 +29,9 @@ for (const shell of ['powershell', 'posix'] as const) {
       const args = [
         script,
         '-cp',
+        '',
         'C:/My Games/a.jar;C:/My Games/b.jar',
         "player's $name ` & (test)",
-        '',
       ]
       const plan: LaunchPlan = {
         java: process.execPath,
@@ -60,7 +60,10 @@ for (const shell of ['powershell', 'posix'] as const) {
               { encoding: 'utf8', windowsHide: true },
             )
           : execFileSync(posixShell ?? '/bin/sh', ['-c', response.command], { encoding: 'utf8' })
-      assert.deepEqual(JSON.parse(output.trim()), { args: args.slice(1), cwd })
+      assert.deepEqual(JSON.parse(output.trim()), {
+        args: args.slice(1),
+        cwd: realpathSync.native(cwd),
+      })
       assert.deepEqual(response.args, args)
       assert.equal(response.shell, shell)
     } finally {
