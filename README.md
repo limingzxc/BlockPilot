@@ -10,16 +10,18 @@
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Status](https://img.shields.io/badge/status-alpha-orange)](#状态)
 
+[简体中文](README.md) · [English](README.en.md)
+
 [安装](#安装) · [快速上手](#快速上手) · [命令](#命令) · [登录](#登录) · [接入](#接入) · [状态](#状态) · [开发](#开发)
 
 </div>
 
-没有图形界面，所有操作是一条命令。定位是参考实现：定义「装、查、跑、诊」四类操作的接口与分层，不追求功能数量。
+没有图形界面，面向 AI 与脚本调用，也可以直接在终端使用。BlockPilot 是参考实现：定义「装、查、跑、诊」四类操作的接口与分层，不追求功能数量。
 
 - **装**：`.mrpack` 与 CurseForge `.zip`，版本与加载器取自包内声明
 - **查**：依赖、Java、assets、版本兼容，只说有证据的结论
 - **跑**：生成并执行启动命令，账号令牌自己管
-- **诊**：把崩溃栈归因到具体模组，附证据来源
+- **诊**：把崩溃栈归因到具体模组，并附证据来源；定位不到时明确说明，不猜模组名
 
 ## 安装
 
@@ -47,7 +49,7 @@ blockpilot --help   # 退出码 0 即可用
 
 ## 快速上手
 
-每一步都可以直接说给 AI，不用 AI 时命令跟在「等价于」后面。
+安装并启用 `blockpilot-modpack` 技能后，可以把需求直接说给 AI；不使用 AI 时，运行「等价于」后面的命令。
 
 **装整合包并启动**
 
@@ -55,7 +57,7 @@ blockpilot --help   # 退出码 0 即可用
 帮我安装 Fabulously Optimized 整合包
 ```
 
-第一次会问数据目录放哪，其余它自己处理。等价于 `blockpilot deploy fabulously-optimized --root D:/mc --instance fo`，再 `blockpilot run fabric-loader-0.19.3-1.21.1 --root D:/mc --instance fo`。
+使用 AI 安装技能时，它会先问数据目录放哪，再执行安装。直接用 CLI 时，`--root` 不传就使用默认目录。等价于 `blockpilot deploy fabulously-optimized --root D:/mc --instance fo`，再 `blockpilot run --root D:/mc --instance fo`。
 
 **装之前先确认能不能跑**
 
@@ -130,6 +132,7 @@ blockpilot --help   # 退出码 0 即可用
 | `--proxy` | 走指定代理下载 |
 | `--memory` | 启动内存，单位 MB（512–65536） |
 | `-v, --version` | 打印版本号（裸版本号，便于脚本取用） |
+| `--events` | 输出 NDJSON 事件流，供自动化消费；不混入人类文本 |
 
 `deploy` 另有两个：`--allow-host` 允许从额外的域名下载（整合包写了不常见的主机时用），`--overwrite-overrides` 重装时覆盖你改过的配置文件（默认跳过，保留你的改动）。
 
@@ -202,7 +205,7 @@ import { createPreflight, Op, resolveLayout } from 'blockpilot'
 
 ## 程序接口
 
-`preflight --json` 与 `diag --json` 输出结构化结果。
+`preflight --json` 与 `diag --json` 输出结构化结果；`--events` 输出供自动化消费的 NDJSON 事件流。
 
 退出码：`0` 通过（包括没能验证的模组）、`1` 参数或环境错误、`2` 判定有问题。
 
@@ -213,6 +216,7 @@ import { createPreflight, Op, resolveLayout } from 'blockpilot'
 - Linux / macOS 未做端到端验证：CI 跑测试，未在目标平台实际启动游戏
 - 不自动选择「最合适的模组版本」：元数据没有版本范围，不猜测
 - GUI 不在计划内
+- CLI 的人类可读输出目前以中文为主；英文 README 不代表运行时输出已翻译
 
 真实整合包与真实崩溃日志的实测记录在 [docs/testing/](docs/testing/)。
 
