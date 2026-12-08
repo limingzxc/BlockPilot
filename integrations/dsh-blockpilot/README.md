@@ -5,7 +5,7 @@ BlockPilot 的 DeepSeek Harness（DSH）适配层：把 Minecraft 整合包的�
 [![npm](https://img.shields.io/npm/v/dsh-blockpilot?logo=npm&color=cb3837)](https://www.npmjs.com/package/dsh-blockpilot)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-当前源码 `0.2.1`（beta，待发布）。十个只读工具默认注册；九个写工具默认不注册，需要 `allowWrite` 且走审批。peer 覆盖 DSH `0.2.2` 与 `0.2.3` 两条线，历史运行时验证与当前回归证据见 `docs/agents/dsh-plugin-plan.md`。
+当前版本 `0.2.1`（beta）。十个只读工具默认注册；九个写工具默认不注册，需要 `allowWrite` 且走审批。peer 覆盖 DSH `0.2.2` 与 `0.2.3` 两条线，历史运行时验证与当前回归证据见 `docs/agents/dsh-plugin-plan.md`。
 
 **`run` 和 `login` 不暴露。** 启动游戏和正版登录留在 CLI 与启动器那边：插件负责「诊断 + 验证能跑」，`blockpilot_launch` 只生成命令，不替你按回车。
 
@@ -142,3 +142,4 @@ npm test
 ## 许可
 
 MIT，见 `LICENSE`。
+

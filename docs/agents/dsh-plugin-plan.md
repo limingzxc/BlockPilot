@@ -1,6 +1,6 @@
 # BlockPilot × DSH 插件落地计划
 
-- 状态：M3 发布记录完成；历史 DSH CLI 装载与工具调用见第 21 节。当前源码版本和待发布修复见下方状态说明。
+- 状态：M5 发布完成；历史 DSH CLI 装载与工具调用见第 21 节。当前版本记录见下方状态说明。
 - 日期：2026-11-25
 - 依据：本地评估报告 `.tmp-dsh-plugin/dsh-plugin-feasibility.md` 的结论 + 18 项已确认决策
 - 目标版本：`blockpilot@0.3.0` + `dsh-blockpilot@0.1.0`
@@ -797,7 +797,7 @@ plugin 开 0.3.0。
 - [x] 初版 `allowWrite: false` 时工具数为 8；`true` 时 15（当前扩容到 10 / 19，见 README 与 `test/write-gate.test.ts`）。
 - [ ] 真实整合包人工跑通：`preflight → deploy → launch` → 把命令贴进终端 → 进主菜单。
 
-### M5 — 启动命令与 Modrinth slug 部署（待发布）
+### M5 — 启动命令与 Modrinth slug 部署（已发布：2026-12-08）
 
 - [x] 启动命令按 PowerShell / POSIX sh 正确引用参数并切换到游戏目录。
 - [x] `blockpilot_launch` 优先使用实例配置的 Java；单次 `java` 参数优先级最高。
@@ -1095,3 +1095,4 @@ node scripts/dsh-mcp-probe.mjs
 - DSH 后台任务：<https://deepseek-harness.github.io/deepseek-harness/reference/subsystems/jobs>
 - DSH 插件索引：<https://deepseek-harness.github.io/deepseek-harness/guide/plugin-market>
 - DSH MCP 客户端：<https://deepseek-harness.github.io/deepseek-harness/guide/mcp-memory>
+
